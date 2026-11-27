@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>soma · Mission Control</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#080d1a}
+a{color:#3ee0d0}a:hover{color:#8ff3ea}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 960px; display: flex; flex-wrap: wrap; background: #080d1a; color: #e4ecf7; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+
+  <!-- Icon rail -->
+  <nav aria-label="Primary" style="flex: 0 0 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 0; border-right: 1px solid #1c2740; background: #0b1222">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style="margin-bottom: 12px"><circle cx="17" cy="17" r="15" fill="none" stroke="#3ee0d0" stroke-width="2" stroke-dasharray="70 30"></circle><circle cx="17" cy="17" r="6" fill="#3ee0d0"></circle></svg>
+    <sc-for list="{{rail}}" as="i" hint-placeholder-count="6">
+      <a href="#" aria-label="{{i.label}}" style="{{i.style}}">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{i.d}}"></path></svg>
+        <span style="font-size: 10px">{{i.short}}</span>
+      </a>
+    </sc-for>
+  </nav>
+
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <!-- Telemetry strip -->
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 24px; border-bottom: 1px solid #1c2740">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">All tasks</h1>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+          <span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; background: #0f1830; border: 1px solid #1c2740; font-family: 'JetBrains Mono', monospace; font-size: 12px"><span style="width: 8px; height: 8px; border-radius: 2px; background: {{s.c}}"></span>{{s.label}} <strong style="color: #fff">{{s.v}}</strong></span>
+        </sc-for>
+      </div>
+      <div style="margin-left: auto; display: flex; gap: 8px">
+        <label for="mc-search" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search tasks</label>
+        <input id="mc-search" type="search" placeholder="Search tasks" style="min-height: 40px; width: 200px; padding: 0 12px; border-radius: 8px; border: 1px solid #1c2740; background: #0f1830; color: #e4ecf7; font: inherit">
+        <button type="button" style="min-height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #3ee0d0; color: #04211e; font-weight: 600">+ New task</button>
+      </div>
+    </header>
+
+    <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+      <!-- Lanes -->
+      <section aria-label="Runs by state" style="flex: 1 1 420px; min-width: 0; padding: 20px 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start">
+        <sc-for list="{{lanes}}" as="l" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #93a3bd"><span style="width: 8px; height: 8px; border-radius: 2px; background: {{l.c}}"></span>{{l.name}} <span style="color: #5d6e8a">{{l.count}}</span></div>
+            <sc-for list="{{l.cards}}" as="c" hint-placeholder-count="1">
+              <a href="#" style="{{c.style}}">
+                <span style="font-weight: 600; color: #fff">{{c.title}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #93a3bd">{{c.meta}}</span>
+                <span style="height: 4px; border-radius: 2px; background: #1c2740; overflow: hidden; display: flex"><span style="width: {{c.pct}}; background: {{l.c}}"></span></span>
+              </a>
+            </sc-for>
+          </div>
+        </sc-for>
+      </section>
+
+      <!-- Focus run -->
+      <section aria-label="Focused run" style="flex: 999 1 560px; min-width: 0; border-left: 1px solid #1c2740; display: flex; flex-direction: column; background: #0b1222">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #1c2740">
+          <div style="min-width: 0">
+            <div style="font-size: 12.5px; color: #93a3bd">Started 4 min ago</div>
+            <h2 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em">Fix the failing login test</h2>
+          </div>
+          <div style="margin-left: auto; display: flex; gap: 8px">
+            <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #1c2740; background: transparent; color: #e4ecf7">Take control</button>
+            <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #ff8a65; background: transparent; color: #ff8a65; font-weight: 600">Stop</button>
+          </div>
+        </div>
+        <!-- Live view -->
+        <div style="margin: 16px 20px 0; border-radius: 10px; border: 1px solid #1c2740; overflow: hidden; background: #050913">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12.5px; color: #93a3bd; border-bottom: 1px solid #1c2740"><span style="width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d"></span>Live view — watching soma work</div>
+          <div style="height: 230px; padding: 16px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8ff3ea; background-image: linear-gradient(#0d1a2e 1px, transparent 1px), linear-gradient(90deg, #0d1a2e 1px, transparent 1px); background-size: 24px 24px">
+            Running tests…<br><span style="color: #93a3bd">login test — passed</span><br><span style="color: #93a3bd">checking the rest…</span><br>▌
+          </div>
+        </div>
+        <!-- Trace -->
+        <ol style="list-style: none; margin: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 2px">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+            <li style="display: grid; grid-template-columns: 24px 130px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 10px; border-radius: 6px; background: {{s.bg}}; font-size: 13.5px">
+              <span style="color: #93a3bd">{{s.ts}}</span>
+              <span style="font-weight: 600; color: {{s.c}}">{{s.tool}}</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.note}}</span>
+            </li>
+          </sc-for>
+        </ol>
+        <!-- Attention -->
+        <div style="margin: auto 20px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: rgba(255,138,101,.1); border: 1px solid rgba(255,138,101,.45)">
+          <span style="flex: 1 1 220px"><strong style="color: #ff8a65">Needs your OK</strong> — soma wants to change config/prod.yaml</span>
+          <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #1c2740; background: transparent; color: #e4ecf7">See change</button>
+          <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 8px; border: 0; background: #ff8a65; color: #2a0d03; font-weight: 600">Allow</button>
+        </div>
+        <form style="display: flex; gap: 8px; margin: 12px 20px 20px">
+          <label for="mc-goal" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message soma</label>
+          <input id="mc-goal" type="text" placeholder="Message soma…" style="flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #1c2740; background: #0f1830; color: #e4ecf7; font: inherit">
+          <button type="submit" style="min-height: 44px; padding: 0 18px; border-radius: 8px; border: 0; background: #3ee0d0; color: #04211e; font-weight: 600">Send</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const CY = '#3ee0d0', AM = '#ffc857', CO = '#ff8a65', OK = '#7ee787', ERR = '#ff4d6d';
+    const railBase = 'width: 56px; min-height: 52px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; ';
+    const rail = [
+      ['Tasks', 'Tasks', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', true],
+      ['Approvals', 'Approve', 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11', false],
+      ['Desktop', 'Desktop', 'M2 3h20v14H2zM8 21h8M12 17v4', false],
+      ['Connectors', 'Connect', 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', false],
+      ['Memory', 'Memory', 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z', false],
+      ['Settings', 'Settings', 'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4', false]
+    ].map(([label, short, d, on]) => ({ label, short, d, style: railBase + (on ? 'background: #13213d; color: #3ee0d0' : 'color: #93a3bd') }));
+    const stats = [['Working', '1', CY], ['Needs you', '1', CO], ['Done', '2', OK], ['Failed', '1', ERR]].map(([label, v, c]) => ({ label, v, c }));
+    const card = (title, meta, pct, on) => ({ title, meta, pct, style: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; text-decoration: none; background: #0f1830; border: 1px solid ' + (on ? '#3ee0d0' : '#1c2740') });
+    const lanes = [
+      { name: 'Working', c: CY, count: '1', cards: [card('Fix the failing login test', 'Started 4 min ago', '86%', true)] },
+      { name: 'Needs you', c: CO, count: '1', cards: [card('Check the sandbox settings', 'Waiting for your OK', '60%', false)] },
+      { name: 'Done', c: OK, count: '2', cards: [card('Summarize the project', '1 hour ago', '100%', false), card('Speed up page loading', '3 hours ago', '100%', false)] },
+      { name: 'Failed', c: ERR, count: '1', cards: [card('Add a Matrix chat bridge', 'Stopped with an error', '35%', false)] }
+    ];
+    const steps = [
+      ['1', 'Read', 'the failing test', '', OK],
+      ['2', 'Ran the test', 'it fails', '', ERR],
+      ['3', 'Searched', 'where the security setting is added', '', OK],
+      ['4', 'Found the cause', 'it is added too late', '', OK],
+      ['5', 'Edited', 'server.go', '', OK],
+      ['6', 'Running tests', 'checking the fix', '', CY]
+    ].map(([ts, tool, note, t, c], i) => ({ ts, tool, note, t, c, bg: i === 5 ? '#13213d' : 'transparent' }));
+    return { rail, stats, lanes, steps };
+  }
+}
+</script>
+</body>
+</html>

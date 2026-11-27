@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>soma · Swiss Ledger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4f3ef}
+a{color:#111}a:hover{color:#d10f08}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #f4f3ef; color: #111; font-family: 'Inter Tight', system-ui, sans-serif; font-size: 15px; line-height: 1.45; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px; padding: 0 40px; min-height: 64px; border-bottom: 2px solid #111">
+    <span style="font-weight: 800; font-size: 22px; letter-spacing: -0.04em">soma<span style="color: #d10f08">.</span></span>
+    <nav aria-label="Primary" style="display: flex; flex-wrap: wrap; gap: 4px">
+      <a href="#" style="padding: 20px 10px; text-decoration: none; font-weight: 600; border-bottom: 4px solid #d10f08">Tasks</a>
+      <a href="#" style="padding: 20px 10px; text-decoration: none">Approvals <sup style="color: #d10f08; font-weight: 700">1</sup></a>
+      <a href="#" style="padding: 20px 10px; text-decoration: none">Desktop</a>
+      <a href="#" style="padding: 20px 10px; text-decoration: none">Connectors</a>
+      <a href="#" style="padding: 20px 10px; text-decoration: none">Memory</a>
+      <a href="#" style="padding: 20px 10px; text-decoration: none">Settings</a>
+    </nav>
+    <span style="margin-left: auto; font-size: 13px; color: #555">● Connected</span>
+    <button type="button" style="min-height: 40px; padding: 0 18px; border: 2px solid #111; background: #111; color: #f4f3ef; font-weight: 600">+ New task</button>
+  </header>
+
+  <div style="flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; padding: 0 40px">
+
+    <!-- Run index -->
+    <aside aria-label="Runs" style="grid-column: span 3; border-right: 1px solid #111; padding: 28px 24px 28px 0; display: flex; flex-direction: column; gap: 0">
+      <div style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; padding-bottom: 10px; border-bottom: 1px solid #111">Recent tasks</div>
+      <sc-for list="{{runs}}" as="r" hint-placeholder-count="5">
+        <a href="#" style="{{r.style}}">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #555; width: 24px">{{r.i}}</span>
+          <span style="flex: 1; min-width: 0">{{r.title}}<br><span style="font-size: 12.5px; color: #555">{{r.meta}}</span></span>
+          <span style="font-size: 12px; font-weight: 600; color: {{r.color}}">{{r.state}}</span>
+        </a>
+      </sc-for>
+    </aside>
+
+    <!-- Run -->
+    <main style="grid-column: span 9; padding: 28px 0; display: flex; flex-direction: column; gap: 28px; min-width: 0">
+      <div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); column-gap: 24px; align-items: end">
+        <div style="grid-column: span 2; font-weight: 800; font-size: 132px; line-height: .8; letter-spacing: -0.06em">06</div>
+        <div style="grid-column: span 7; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em">
+            <span style="color: #d10f08">● Working</span><span style="color: #555">Started 4 min ago</span>
+          </div>
+          <h1 style="margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.02">Fix the failing login test</h1>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px">
+            <button type="button" style="min-height: 40px; padding: 0 18px; border: 2px solid #d10f08; background: #d10f08; color: #fff; font-weight: 600">Stop</button>
+            <button type="button" style="min-height: 40px; padding: 0 16px; border: 2px solid #111; background: transparent; color: #111">Desktop</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ledger -->
+      <div style="overflow-x: auto">
+        <div role="table" aria-label="Run steps" style="min-width: 640px; font-size: 14.5px">
+          <div role="row" style="display: grid; grid-template-columns: 56px 130px minmax(0, 1fr) 110px 70px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; border-bottom: 2px solid #111">
+            <span role="columnheader" style="padding: 8px 0">Step</span><span role="columnheader" style="padding: 8px 12px">What</span><span role="columnheader" style="padding: 8px 12px">Details</span><span role="columnheader" style="padding: 8px 12px">Result</span><span role="columnheader" style="padding: 8px 0; text-align: right"></span>
+          </div>
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+            <div role="row" style="display: grid; grid-template-columns: 56px 130px minmax(0, 1fr) 110px 70px; align-items: start; border-bottom: 1px solid #c9c7c0">
+              <span role="cell" style="padding: 12px 0; font-weight: 800; font-size: 20px; letter-spacing: -0.03em">{{s.n}}</span>
+              <span role="cell" style="padding: 14px 12px; font-weight: 600">{{s.tool}}</span>
+              <span role="cell" style="padding: 14px 12px; min-width: 0">{{s.note}}
+                <sc-if value="{{s.hasOut}}" hint-placeholder-val="{{ false }}">
+                  <pre style="margin: 8px 0 0; padding: 10px 12px; background: #111; color: #f4f3ef; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: pre-wrap">{{s.out}}</pre>
+                </sc-if>
+              </span>
+              <span role="cell" style="padding: 14px 12px; font-weight: 600; color: {{s.color}}">{{s.res}}</span>
+              <span role="cell" style="padding: 15px 0; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #555">{{s.t}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); column-gap: 24px; row-gap: 16px">
+        <section aria-label="Approval needed" style="grid-column: span 5; background: #d10f08; color: #fff; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px">
+          <div style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em">Needs your OK</div>
+          <div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15">soma wants to change config/prod.yaml</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <button type="button" style="min-height: 40px; padding: 0 18px; border: 2px solid #fff; background: #fff; color: #b00d07; font-weight: 600">Allow</button>
+            <button type="button" style="min-height: 40px; padding: 0 16px; border: 2px solid #fff; background: transparent; color: #fff">See change</button>
+            <button type="button" style="min-height: 40px; padding: 0 16px; border: 2px solid #fff; background: transparent; color: #fff">Deny</button>
+          </div>
+        </section>
+        <section aria-label="Workspace changes" style="grid-column: span 4; border: 2px solid #111; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em">2 files changed</div>
+          <div style="font-size: 14px; line-height: 1.7">server.go<br>server_test.go</div>
+          <div style="display: flex; gap: 8px"><button type="button" style="min-height: 40px; padding: 0 16px; border: 2px solid #111; background: #111; color: #f4f3ef; font-weight: 600">Apply</button><button type="button" style="min-height: 40px; padding: 0 14px; border: 2px solid #111; background: transparent">View changes</button></div>
+        </section>
+      </div>
+
+      <form style="display: flex; align-items: flex-end; gap: 16px; border-bottom: 2px solid #111; padding-bottom: 6px">
+        <label for="sw-goal" style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; padding-bottom: 10px">Message</label>
+        <input id="sw-goal" type="text" placeholder="Tell soma something…" style="flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; font: inherit; font-size: 20px; letter-spacing: -0.01em; color: #111; outline: none">
+        <button type="submit" style="min-height: 44px; padding: 0 22px; border: 0; background: #111; color: #f4f3ef; font-weight: 600">Send →</button>
+      </form>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const RED = '#d10f08', INK = '#111', MUT = '#555';
+    const base = 'display: flex; gap: 10px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid #c9c7c0; text-decoration: none; ';
+    const runs = [
+      ['01', 'Fix the failing login test', '4 min ago', 'Working', RED, true],
+      ['02', 'Check the sandbox settings', '12 min ago', 'Needs you', '#8a5a00', false],
+      ['03', 'Summarize the project', '1 hour ago', 'Done', INK, false],
+      ['04', 'Add a Matrix chat bridge', '2 hours ago', 'Failed', RED, false],
+      ['05', 'Speed up page loading', '3 hours ago', 'Done', INK, false]
+    ].map(([i, title, meta, state, color, on]) => ({ i, title, meta, state, color, style: base + (on ? 'font-weight: 600; box-shadow: inset 4px 0 0 #d10f08; padding-left: 12px' : '') }));
+    const steps = [
+      { n: '01', tool: 'Read', note: 'The failing test', res: 'Done', color: INK, t: '' },
+      { n: '02', tool: 'Ran the test', note: 'Confirmed it fails', res: 'Failed', color: RED, t: '', hasOut: true,
+        out: 'FAIL: a security setting is missing from the page' },
+      { n: '03', tool: 'Searched', note: 'Where that setting is added', res: 'Found it', color: INK, t: '' },
+      { n: '04', tool: 'Found the cause', note: 'The setting is added too late, after the page is sent', res: 'Done', color: INK, t: '' },
+      { n: '05', tool: 'Edited', note: 'server.go, to add it earlier', res: 'Done', color: INK, t: '' },
+      { n: '06', tool: 'Running tests', note: 'Checking the fix', res: 'Working', color: RED, t: '' }
+    ].map((s) => ({ hasOut: false, out: '', ...s }));
+    return { runs, steps };
+  }
+}
+</script>
+</body>
+</html>

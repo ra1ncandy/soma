@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>soma · Brutalist Workbench</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&amp;family=Archivo+Black&amp;display=swap">
+<style>
+body{margin:0;background:#fffdf5}
+a{color:#000}a:hover{color:#0038ff}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 960px; box-sizing: border-box; background: #fffdf5; color: #000; font-family: 'IBM Plex Mono', monospace; font-size: 14px; line-height: 1.5; padding: 20px; display: flex; flex-direction: column; gap: 20px">
+
+  <!-- Menu bar -->
+  <header style="display: flex; flex-wrap: wrap; align-items: stretch; border: 3px solid #000; box-shadow: 6px 6px 0 #000; background: #fff">
+    <span style="display: flex; align-items: center; padding: 0 18px; background: #ffe14d; border-right: 3px solid #000; font-family: 'Archivo Black', sans-serif; font-size: 24px; letter-spacing: -0.02em">SOMA</span>
+    <nav aria-label="Primary" style="display: flex; flex-wrap: wrap">
+      <a href="#" style="display: flex; align-items: center; min-height: 52px; padding: 0 16px; border-right: 3px solid #000; text-decoration: none; font-weight: 700; background: #000; color: #fffdf5">TASKS</a>
+      <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 0 16px; border-right: 3px solid #000; text-decoration: none">APPROVALS <span style="background: #ff5c8a; border: 2px solid #000; padding: 0 6px; font-weight: 700">1</span></a>
+      <a href="#" style="display: flex; align-items: center; padding: 0 16px; border-right: 3px solid #000; text-decoration: none">DESKTOP</a>
+      <a href="#" style="display: flex; align-items: center; padding: 0 16px; border-right: 3px solid #000; text-decoration: none">CONNECTORS</a>
+      <a href="#" style="display: flex; align-items: center; padding: 0 16px; border-right: 3px solid #000; text-decoration: none">MEMORY</a>
+      <a href="#" style="display: flex; align-items: center; padding: 0 16px; border-right: 3px solid #000; text-decoration: none">SETTINGS</a>
+    </nav>
+    <span style="margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 12.5px"><span style="width: 12px; height: 12px; background: #2bd47d; border: 2px solid #000"></span>CONNECTED</span>
+  </header>
+
+  <div style="flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start">
+
+    <!-- Queue -->
+    <section aria-label="Task queue" style="grid-column: span 3; border: 3px solid #000; box-shadow: 6px 6px 0 #000; background: #fff">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 3px solid #000; background: #c9f0ff; font-weight: 700">RECENT TASKS</div>
+      <button type="button" style="width: 100%; min-height: 52px; border: 0; border-bottom: 3px solid #000; background: #ffe14d; font-weight: 700; font-size: 15px; text-align: left; padding: 0 14px">+ NEW TASK ▸</button>
+      <sc-for list="{{runs}}" as="r" hint-placeholder-count="5">
+        <a href="#" style="{{r.style}}">
+          <span style="font-weight: 700">{{r.title}}</span>
+          <span style="display: flex; justify-content: space-between; font-size: 12px"><span>{{r.meta}}</span><span style="background: {{r.bg}}; border: 2px solid #000; padding: 0 6px; font-weight: 700">{{r.state}}</span></span>
+        </a>
+      </sc-for>
+    </section>
+
+    <!-- Trace -->
+    <section aria-label="Run trace" style="grid-column: span 6; border: 3px solid #000; box-shadow: 6px 6px 0 #000; background: #fff; display: flex; flex-direction: column">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 3px solid #000; background: #000; color: #fffdf5; font-weight: 700">
+        <span>STEPS</span>
+        <span style="margin-left: auto; background: #2bd4ff; color: #000; padding: 0 8px">● WORKING</span>
+      </div>
+      <div style="padding: 16px 16px 4px; display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-family: 'Archivo Black', sans-serif; font-size: 34px; line-height: 1; letter-spacing: -0.02em; text-transform: uppercase">Fix the failing login test</h1>
+        <span style="font-size: 12.5px">Started 4 min ago</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-bottom: 3px solid #000">
+        <button type="button" style="min-height: 44px; padding: 0 16px; border: 3px solid #000; background: #ff5c8a; font-weight: 700; box-shadow: 3px 3px 0 #000">■ STOP</button>
+      </div>
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+        <div style="display: grid; grid-template-columns: 56px minmax(0, 1fr); border-bottom: 2px solid #000">
+          <span style="display: flex; align-items: flex-start; justify-content: center; padding-top: 12px; font-family: 'Archivo Black', sans-serif; font-size: 18px; background: {{s.bg}}; border-right: 2px solid #000">{{s.n}}</span>
+          <div style="padding: 10px 14px; min-width: 0">
+            <div style="display: flex; flex-wrap: wrap; gap: 10px"><span style="font-weight: 700">{{s.tool}}</span><span>{{s.note}}</span><span style="margin-left: auto; font-size: 12px">{{s.t}}</span></div>
+            <sc-if value="{{s.hasOut}}" hint-placeholder-val="{{ false }}">
+              <pre style="margin: 8px 0 2px; padding: 8px 10px; border: 2px dashed #000; background: #fffdf5; font-family: inherit; font-size: 12px; white-space: pre-wrap">{{s.out}}</pre>
+            </sc-if>
+          </div>
+        </div>
+      </sc-for>
+      <form style="display: flex; gap: 0; margin: 14px 16px 16px; border: 3px solid #000">
+        <label for="br-goal" style="display: flex; align-items: center; padding: 0 12px; background: #ffe14d; border-right: 3px solid #000; font-weight: 700">SAY</label>
+        <input id="br-goal" type="text" placeholder="Message soma…" style="flex: 1; min-width: 0; min-height: 48px; border: 0; padding: 0 12px; font: inherit; background: #fff; outline: none">
+        <button type="submit" style="padding: 0 18px; border: 0; border-left: 3px solid #000; background: #000; color: #fffdf5; font-weight: 700">SEND</button>
+      </form>
+    </section>
+
+    <!-- Right stack -->
+    <div style="grid-column: span 3; display: flex; flex-direction: column; gap: 20px">
+      <section aria-label="Approval needed" style="border: 3px solid #000; box-shadow: 6px 6px 0 #000; background: #ff5c8a">
+        <div style="padding: 8px 12px; border-bottom: 3px solid #000; font-weight: 700">NEEDS YOUR OK</div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #fff">
+          <span>soma wants to change <strong>config/prod.yaml</strong></span>
+          <button type="button" style="min-height: 44px; border: 3px solid #000; background: #2bd47d; font-weight: 700; box-shadow: 3px 3px 0 #000">ALLOW</button>
+          <div style="display: flex; gap: 10px">
+            <button type="button" style="flex: 1; min-height: 44px; border: 3px solid #000; background: #fff; font-weight: 700">SEE CHANGE</button>
+            <button type="button" style="flex: 1; min-height: 44px; border: 3px solid #000; background: #fff; font-weight: 700">DENY</button>
+          </div>
+        </div>
+      </section>
+      <section aria-label="Changed files" style="border: 3px solid #000; box-shadow: 6px 6px 0 #000; background: #fff">
+        <div style="padding: 8px 12px; border-bottom: 3px solid #000; background: #c9f0ff; font-weight: 700">2 FILES CHANGED</div>
+        <div style="padding: 12px; font-size: 13px; line-height: 1.8">server.go<br>server_test.go</div>
+        <button type="button" style="width: 100%; min-height: 48px; border: 0; border-top: 3px solid #000; background: #ffe14d; font-weight: 700">APPLY CHANGES ▸</button>
+      </section>
+      <section aria-label="Virtual desktop" style="border: 3px solid #000; box-shadow: 6px 6px 0 #000; background: #fff">
+        <div style="padding: 8px 12px; border-bottom: 3px solid #000; font-weight: 700">DESKTOP — OFF</div>
+        <div style="height: 120px; display: flex; align-items: center; justify-content: center; background-image: radial-gradient(#000 1px, transparent 1px); background-size: 10px 10px">
+          <button type="button" style="min-height: 44px; padding: 0 16px; border: 3px solid #000; background: #fff; font-weight: 700; box-shadow: 3px 3px 0 #000">TURN ON</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-bottom: 2px solid #000; text-decoration: none; ';
+    const runs = [
+      ['Fix the failing login test', '4 min ago', 'WORKING', '#2bd4ff', true],
+      ['Check sandbox settings', '12 min ago', 'NEEDS YOU', '#ffe14d', false],
+      ['Summarize the project', '1 hr ago', 'DONE', '#2bd47d', false],
+      ['Add a Matrix chat bridge', '2 hr ago', 'FAILED', '#ff5c8a', false],
+      ['Speed up page loading', '3 hr ago', 'DONE', '#2bd47d', false]
+    ].map(([title, meta, state, bg, on]) => ({ title, meta, state, bg, style: base + (on ? 'background: #fffdf5; box-shadow: inset 8px 0 0 #000; padding-left: 20px' : '') }));
+    const steps = [
+      { n: '1', tool: 'Read', note: 'the failing test', t: '', bg: '#2bd47d' },
+      { n: '2', tool: 'Ran the test', note: 'it fails', t: '', bg: '#ff5c8a', hasOut: true, out: 'FAIL: a security setting is missing from the page' },
+      { n: '3', tool: 'Searched', note: 'where that setting is added', t: '', bg: '#2bd47d' },
+      { n: '4', tool: 'Found the cause', note: 'it is added too late', t: '', bg: '#2bd47d' },
+      { n: '5', tool: 'Edited', note: 'server.go', t: '', bg: '#2bd47d' },
+      { n: '6', tool: 'Running tests', note: 'checking the fix', t: 'now', bg: '#2bd4ff' }
+    ].map((s) => ({ hasOut: false, out: '', ...s }));
+    return { runs, steps };
+  }
+}
+</script>
+</body>
+</html>

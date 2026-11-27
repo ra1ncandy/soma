@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>soma · Margin Notes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#eef1ea}
+a{color:#2c6a4b}a:hover{color:#1d4a34}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #eef1ea; color: #1f2a24; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.6; display: flex; flex-direction: column">
+
+  <!-- Top bar -->
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 32px">
+    <span style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; letter-spacing: -0.01em">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#2c6a4b"></circle><path d="M6 12c2-4 8-4 10 0" fill="none" stroke="#eef1ea" stroke-width="2" stroke-linecap="round"></path></svg>
+      soma
+    </span>
+    <button type="button" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #d3dacd; background: #fff; color: #1f2a24; flex: 0 1 420px; min-width: 0">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Fix the failing login test</span>
+      <span style="margin-left: auto; font-size: 12.5px; color: #55635a">Switch task</span>
+    </button>
+    <nav aria-label="Primary" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto">
+      <a href="#" style="padding: 8px 12px; border-radius: 999px; text-decoration: none; color: #1f2a24">Inbox <span style="display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #e3b341; color: #2b1f00; font-size: 12px; font-weight: 600; text-align: center">1</span></a>
+      <a href="#" style="padding: 8px 12px; border-radius: 999px; text-decoration: none; color: #1f2a24">Desktop</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 999px; text-decoration: none; color: #1f2a24">Connectors</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 999px; text-decoration: none; color: #1f2a24">Memory</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 999px; text-decoration: none; color: #1f2a24">Settings</a>
+    </nav>
+    <button type="button" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #2c6a4b; color: #fff; font-weight: 600">New task</button>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 28px; padding: 8px 32px 0; align-items: flex-start">
+    <!-- Outline -->
+    <aside aria-label="Outline" style="flex: 1 1 180px; max-width: 220px; padding-top: 28px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px">
+      <span style="font-size: 12px; font-weight: 600; color: #55635a; padding: 0 10px 6px">On this page</span>
+      <a href="#" style="padding: 6px 10px; border-radius: 8px; text-decoration: none; color: #1f2a24">Your request</a>
+      <a href="#" style="padding: 6px 10px; border-radius: 8px; text-decoration: none; color: #1f2a24">Find the problem</a>
+      <a href="#" style="padding: 6px 10px; border-radius: 8px; text-decoration: none; color: #1f2a24">Find the cause</a>
+      <a href="#" style="padding: 6px 10px; border-radius: 8px; text-decoration: none; background: #dde6d6; color: #1f2a24; font-weight: 600">Fix and check · now</a>
+      <span style="font-size: 12px; font-weight: 600; color: #55635a; padding: 18px 10px 6px">Attempts</span>
+      <a href="#" style="padding: 6px 10px; border-radius: 8px; text-decoration: none; color: #1f2a24">● First try · working</a>
+      <a href="#" style="padding: 6px 10px; border-radius: 8px; text-decoration: none; color: #55635a">○ Second try · stopped</a>
+    </aside>
+
+    <!-- Document -->
+    <article style="flex: 999 1 560px; min-width: 0; max-width: 1040px; background: #fff; border-radius: 18px 18px 0 0; padding: 36px 44px 28px; box-shadow: 0 1px 0 #d3dacd, 0 12px 40px rgba(31,42,36,.06); display: flex; flex-direction: column; gap: 26px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+        <span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #dcefe3; color: #1d4a34; font-size: 13px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2c6a4b"></span>Working · checking the fix</span>
+        <span style="font-size: 13px; color: #55635a">Started 4 min ago</span>
+        <div style="margin-left: auto; display: flex; gap: 6px">
+          <button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #d3dacd; background: #fff; color: #1f2a24">Pause</button>
+          <button type="button" aria-label="More actions" style="min-height: 36px; width: 36px; border-radius: 999px; border: 1px solid #d3dacd; background: #fff; color: #1f2a24">⋯</button>
+        </div>
+      </div>
+      <h1 style="margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15">Fix the failing login test</h1>
+      <blockquote style="margin: 0; padding: 0 0 0 0; font-size: 16px; color: #3c4a41">“The login test started failing after last week's changes. Find out why and fix it.” <span style="font-size: 13px; color: #55635a">— you</span></blockquote>
+
+      <sc-for list="{{sections}}" as="sec" hint-placeholder-count="3">
+        <section style="display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 18px; font-weight: 600">{{sec.h}}</h2>
+            <p style="margin: 0; color: #2e3b33">{{sec.p}}</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; border-left: 2px solid #e4e9df; padding-left: 14px">
+            <sc-for list="{{sec.notes}}" as="n" hint-placeholder-count="2">
+              <button type="button" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 0; background: {{n.bg}}; text-align: left; color: #1f2a24">
+                <span style="font-size: 12.5px; font-weight: 600; color: {{n.c}}">{{n.tool}}</span>
+                <span style="font-size: 13px">{{n.txt}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+
+      <aside aria-label="Approval needed" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 14px; background: #fbf3dc">
+        <span style="flex: 1 1 280px"><strong>Before I continue —</strong> may I change config/prod.yaml? It's an important file.</span>
+        <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #d9c58f; background: transparent; color: #2b1f00">See change</button>
+        <button type="button" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #2c6a4b; color: #fff; font-weight: 600">Yes, continue</button>
+      </aside>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; border: 1px dashed #c3cdbb">
+        <span style="flex: 1 1 240px; font-size: 14px">2 files changed, kept separate until you apply them</span>
+        <a href="#" style="font-weight: 600">View changes</a>
+        <button type="button" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #2c6a4b; background: transparent; color: #2c6a4b; font-weight: 600">Apply</button>
+      </div>
+
+      <form style="display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 18px; border-radius: 999px; background: #f4f6f1; border: 1px solid #d3dacd">
+        <label for="mn-goal" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Reply to soma</label>
+        <input id="mn-goal" type="text" placeholder="Reply, or add a note for soma…" style="flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; font: inherit; color: #1f2a24; outline: none">
+        <button type="button" style="min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: #fff; color: #55635a; font-size: 13px">Thorough ▾</button>
+        <button type="submit" aria-label="Send" style="width: 40px; height: 40px; border-radius: 50%; border: 0; background: #2c6a4b; color: #fff; display: flex; align-items: center; justify-content: center">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+        </button>
+      </form>
+    </article>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = (tool, t, txt) => ({ tool, t, txt, c: '#2c6a4b', bg: '#f1f5ee' });
+    const bad = (tool, t, txt) => ({ tool, t, txt, c: '#a3341f', bg: '#fbece8' });
+    const live = (tool, t, txt) => ({ tool, t, txt, c: '#1d4a34', bg: '#dcefe3' });
+    const sections = [
+      { h: 'Find the problem', p: 'I read the test and ran it. It fails because a security setting is missing from the page.',
+        notes: [ok('Read', '', 'the failing test'), bad('Ran the test', '', 'it fails')] },
+      { h: 'Find the cause', p: 'After last week\'s changes, the page is sent before the security setting is added, so it never arrives. I also tried a second approach, but it ran into a different error and stopped.',
+        notes: [ok('Searched', '', 'where the setting is added'), ok('Found the cause', '', 'it is added too late')] },
+      { h: 'Fix and check', p: 'I changed the code so the setting is added first, and I\'m running all the tests now to make sure nothing else broke.',
+        notes: [ok('Edited', '', 'server.go'), live('Running tests', '', 'checking the fix')] }
+    ];
+    return { sections };
+  }
+}
+</script>
+</body>
+</html>
