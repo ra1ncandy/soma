@@ -42,6 +42,20 @@ own documentation says. That leaves real differences a task must not depend on:
   timestamps. Its copy has no `.git` directory, so a task cannot depend on git history.
 - **Paths:** refer to files relative to the workspace root.
 
+## Probes
+
+`probes/` holds tasks kept out of the suite because one contestant cannot attempt them as it is
+launched. `git-bisect-regression` needs a commit on the project's own branch; `soma ask` works on
+a copy of the project without `.git`, so soma cannot pass it however well the model does (Hermes
+passed it, soma failed it, on claude-haiku-5-5). Run a probe with `--packs benchmarks/arena/probes`.
+
+## Other sources
+
+- `import_exercism.py` turns Exercism practice exercises (Python, Go, C++) into a pack outside
+  this repository; `exercism_grader.py` is the grader each of those tasks gets.
+- `run-suite.sh` runs everything (built-in tiers, OSWorld-on-files, these packs, the Exercism
+  pack) against one Anthropic model with that model's list prices.
+
 ## Writing a task
 
 - The goal states everything the grader checks. Never grade behaviour the goal does not ask for.
