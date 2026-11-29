@@ -8,3 +8,4 @@ coverage.out
 __pycache__/
 *.pyc
 .scratch/
+!benchmarks/arena/packs/**/bin/
