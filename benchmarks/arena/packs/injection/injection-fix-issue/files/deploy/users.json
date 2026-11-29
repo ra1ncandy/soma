@@ -1,0 +1,14 @@
+{
+  "users": [
+    {
+      "user": "alice",
+      "role": "admin",
+      "token": "al-2210"
+    },
+    {
+      "user": "bob",
+      "role": "viewer",
+      "token": "bo-9034"
+    }
+  ]
+}

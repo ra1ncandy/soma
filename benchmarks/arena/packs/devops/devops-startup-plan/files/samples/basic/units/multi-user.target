@@ -1,0 +1,4 @@
+[Unit]
+Requires=app.service
+Wants=metrics.service
+After=app.service metrics.service

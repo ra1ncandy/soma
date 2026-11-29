@@ -1,0 +1,15 @@
+INVOICE INV-001
+Customer: Pipes
+Date: 2024-01-02 (Tue)
+Due: 2024-02-01 (Thu) - net 30
+
+Description          Qty   Price  Disc     Net
+-------------------  ---  ------  ----  ------
+With empty discount    2  $10.00     -  $20.00
+Empty then tax         2  $10.00     -  $20.00
+Zero discount          1   $4.00     -   $4.00
+Full discount          1   $4.00  100%   $0.00
+
+Subtotal: $44.00
+Tax 5%: $1.20
+Total: $45.20

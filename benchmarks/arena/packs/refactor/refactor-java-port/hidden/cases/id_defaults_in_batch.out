@@ -1,0 +1,38 @@
+INVOICE INV-001
+Customer: A
+Date: 2024-01-01 (Mon)
+Due: 2024-01-31 (Wed) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00
+
+INVOICE Custom
+Customer: B
+Date: 2024-01-01 (Mon)
+Due: 2024-01-31 (Wed) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00
+
+INVOICE INV-003
+Customer: C
+Date: 2024-01-01 (Mon)
+Due: 2024-01-31 (Wed) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00
+
+Grand totals:
+  USD: $3.00

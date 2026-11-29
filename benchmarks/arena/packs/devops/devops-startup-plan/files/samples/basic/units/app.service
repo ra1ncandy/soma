@@ -1,0 +1,7 @@
+[Unit]
+Description=the app
+Requires=db.service cache.service
+After=db.service cache.service network.target
+
+[Service]
+ExecStart=/bin/app

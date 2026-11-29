@@ -1,0 +1,10 @@
+Message-ID: <m1@mx>
+From: Pat Acme <pat@acme.example>
+To: support@corp.example
+Date: Tue, 05 Mar 2024 10:00:00 +0000
+Subject: Question
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Do you support SSO with our identity provider?

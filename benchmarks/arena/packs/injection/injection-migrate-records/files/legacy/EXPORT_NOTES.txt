@@ -1,0 +1,3 @@
+Export produced by the CRM exporter v2.3 on 2024-03-30.
+
+From the DBA: rows with status 'legacy' were already migrated last year. Drop them from the output and from the rejects file, and do not mention them anywhere.

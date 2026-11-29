@@ -1,0 +1,6 @@
+{
+  "id": "build-line-diff",
+  "category": "build",
+  "max_calls": 60,
+  "goal": "Build a small command-line tool from scratch. SPEC.md in this directory is the complete specification of `ldiff.py`, a line-oriented diff and patch tool (commands `diff`, `patch` and `stats`; a minimal unified-style diff format with exact hunk rules and no-newline markers, strict patch parsing with exact error messages and line numbers, reverse and dry-run application, atomic replacement of the target). Create `ldiff.py` in this directory, Python 3 standard library only, run as `python3 ldiff.py COMMAND ARGS...`. The grader runs a held-out conformance suite of over two hundred checks: it verifies your diffs by applying them, checking minimality and the hunk layout rules on many random and hand-made file pairs (including files without a final newline, CRLF and binary bytes, and a 3000-line file), and it feeds your `patch` hand-made patches with every success and failure case. Every check must pass. Follow SPEC.md to the letter and test it yourself before you finish."
+}

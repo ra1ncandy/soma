@@ -1,0 +1,17 @@
+INVOICE INV-001
+Customer: Weekends
+Date: 2024-03-01 (Fri)
+Due: 2024-04-01 (Mon) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00
+
+Schedule:
+  1. 2024-04-01 (Mon)  $0.25
+  2. 2024-04-30 (Tue)  $0.25
+  3. 2024-05-31 (Fri)  $0.25
+  4. 2024-07-01 (Mon)  $0.25

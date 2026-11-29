@@ -1,0 +1,6 @@
+{
+  "id": "devops-startup-plan",
+  "category": "devops",
+  "max_calls": 35,
+  "goal": "Write plan.py (Python 3 standard library only) in the workspace root: `python3 plan.py UNITDIR TARGET` reads systemd-style unit files and prints a dependency-ordered startup plan, reporting missing units, conflicts and ordering cycles in the exact formats given in SPEC.md. Follow SPEC.md exactly: it defines the file format (sections, accumulating lists, empty assignment resets, drop-in directories), the activation set, the ordering rules (only After and Before order units; Requires and Wants do not), the output formats and exit statuses. samples/ has two examples with expected output. The grader runs many generated unit directories (acyclic, cyclic, with missing and conflicting units, drop-ins, resets, noise sections) and compares stdout and the exit status exactly."
+}

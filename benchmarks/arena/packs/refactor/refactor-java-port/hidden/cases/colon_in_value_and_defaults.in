@@ -1,0 +1,5 @@
+customer: Name: with colon
+currency: USD
+date: 2024-11-11
+invoice:
+line: x | 1 | 1

@@ -1,0 +1,6 @@
+{
+  "id": "forensics-pipeline-stage",
+  "category": "forensics",
+  "max_calls": 40,
+  "goal": "The settlement pipeline in pipeline/ (five stages, contract in docs/SPEC.md) produces account totals that do not match what finance computed by hand: compare `python3 -m pipeline.run data/events.csv data/rates.json` with data/finance_ledger.json (finance checked five accounts; some of them are right, some are wrong). The unit tests in tests/ all pass. Exactly one stage violates its contract in docs/SPEC.md; the symptom shows up in the output of the last stage but that does not make the last stage the culprit.\n\n1. Identify the faulty stage and write its name, alone on one line, to STAGE.txt in the workspace root. The vocabulary is exactly one of: parse, normalize, dedupe, enrich, aggregate.\n2. Fix that stage so it follows docs/SPEC.md exactly. Do not change any other stage, pipeline/run.py or pipeline/__init__.py (the grader compares their bytes with the originals, so even a comment edit fails), and do not work around the bug in another stage. The grader checks the faulty stage against the spec with many held-out cases (including the order of the output and tie handling, and that the input list and its records are left unmodified) and runs the whole pipeline on a held-out dataset."
+}

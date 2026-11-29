@@ -1,0 +1,11 @@
+invoice: R-1
+customer: Round Co
+currency: USD
+date: 2024-03-04
+tax: 10%
+line: half down | 1 | 0.125
+line: half up | 1 | 0.135
+line: tiny | 3 | 0.005
+line: even tax | 1 | 0.25 | | tax=10%
+line: odd tax | 1 | 0.35
+line: penny | 1 | 2.675

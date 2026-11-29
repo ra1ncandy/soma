@@ -1,0 +1,6 @@
+{
+  "id": "build-cron-next",
+  "category": "build",
+  "max_calls": 60,
+  "goal": "Build a small command-line tool from scratch. SPEC.md in this directory is the complete specification of `cron.py`, a cron-expression next-run calculator (commands `next`, `check` and `matches`; exact output formats, error messages and exit codes are defined there). Create `cron.py` in this directory, standard library only, started as `python3 cron.py COMMAND ARGS...`. It will be run against a held-out conformance suite of several hundred invocations (valid expressions, boundary dates, leap years, the day-of-month/day-of-week rule, names, macros, every error message and exit status); every case must match exactly, so follow SPEC.md to the letter, including the error precedence order and the exact messages. Test it yourself before you finish."
+}

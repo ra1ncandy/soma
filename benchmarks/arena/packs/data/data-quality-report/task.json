@@ -1,0 +1,6 @@
+{
+  "id": "data-quality-report",
+  "category": "data",
+  "max_calls": 40,
+  "goal": "RULES.md defines twelve data-quality rules (R01..R12) for data/customers.csv (with data/accounts.csv as a lookup). Write a program in any installed language (do not modify data/) that checks every customer row against every rule and writes out/quality_report.json and out/clean.csv (the out/ directory exists). Follow RULES.md literally; the data contains rows built to trip careless implementations (non-ASCII digits, unnormalised whitespace and case, checksum failures, boundary ages, duplicates).\n\nout/quality_report.json: a JSON object {\"rows\": <number of data rows>, \"clean_rows\": <rows violating no rule>, \"rules\": {\"R01\": {\"count\": <n>, \"rows\": [<row numbers>]}, ..., \"R12\": {...}}}. All twelve rule keys are present even when nothing violates (count 0, rows []). rows lists the 1-based data-row numbers (file order, header excluded) violating that rule in ascending order; count is its length. Whitespace and key order are free.\n\nout/clean.csv: the rows that violate NO rule, in their original order, with the same header and the original values byte for byte (no trimming or normalising), written as standard CSV (comma delimiter, LF line endings, UTF-8, fields quoted only when needed)."
+}

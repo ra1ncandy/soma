@@ -1,0 +1,16 @@
+INVOICE INV-001
+Customer: Negative
+Date: 2024-05-31 (Fri)
+Due: 2024-07-01 (Mon) - net 1m
+
+Description  Qty     Price  Disc       Net
+-----------  ---  --------  ----  --------
+Credit         1  -$100.01     -  -$100.01
+
+Subtotal: -$100.01
+Total: -$100.01
+
+Schedule:
+  1. 2024-07-01 (Mon)  -$33.33
+  2. 2024-07-30 (Tue)  -$33.34
+  3. 2024-08-30 (Fri)  -$33.34

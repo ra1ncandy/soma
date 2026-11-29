@@ -1,0 +1,68 @@
+{
+  "categories": [
+    {
+      "name": "billing",
+      "keywords": [
+        "invoice",
+        "refund",
+        "charge",
+        "payment"
+      ],
+      "priority": "P3",
+      "assignee": "finance"
+    },
+    {
+      "name": "outage",
+      "keywords": [
+        "outage",
+        "down",
+        "unreachable",
+        "500 error"
+      ],
+      "priority": "P1",
+      "assignee": "oncall"
+    },
+    {
+      "name": "access",
+      "keywords": [
+        "password",
+        "locked out",
+        "login",
+        "2fa"
+      ],
+      "priority": "P2",
+      "assignee": "support"
+    },
+    {
+      "name": "feature",
+      "keywords": [
+        "feature request",
+        "would be great",
+        "please add"
+      ],
+      "priority": "P4",
+      "assignee": "product"
+    },
+    {
+      "name": "spam",
+      "keywords": [
+        "winner",
+        "lottery",
+        "crypto giveaway",
+        "click here"
+      ],
+      "priority": "P4",
+      "assignee": "nobody"
+    }
+  ],
+  "default": {
+    "name": "general",
+    "priority": "P3",
+    "assignee": "support"
+  },
+  "escalate_words": [
+    "urgent",
+    "asap",
+    "legal"
+  ]
+}

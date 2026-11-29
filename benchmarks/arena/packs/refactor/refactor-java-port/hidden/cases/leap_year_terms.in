@@ -1,0 +1,17 @@
+customer: Leap
+currency: USD
+date: 2024-01-31
+terms: net 1m
+line: x | 1 | 1
+---
+customer: Leap 2
+currency: USD
+date: 2023-01-31
+terms: net 1m
+line: x | 1 | 1
+---
+customer: Leap 3
+currency: USD
+date: 2024-02-28
+terms: eom + 1
+line: x | 1 | 1

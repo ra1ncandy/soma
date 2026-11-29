@@ -1,0 +1,18 @@
+# three invoices, two currencies
+invoice: A
+customer: One
+currency: EUR
+date: 2024-05-06
+line: x | 2 | 10.005
+
+---
+customer: Two
+currency: USD
+date: 2024-05-07
+tax: 5%
+line: y | 1 | 99.99
+---
+customer: Three
+currency: EUR
+date: 2024-05-08
+line: z | 1 | 0.01

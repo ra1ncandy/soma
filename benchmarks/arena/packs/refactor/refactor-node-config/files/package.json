@@ -1,0 +1,7 @@
+{
+  "name": "deploykit",
+  "version": "2.3.0",
+  "private": true,
+  "bin": { "deploykit": "bin/deploykit.js" },
+  "scripts": { "test": "node --test test/" }
+}

@@ -1,0 +1,5 @@
+# VIP senders (case-insensitive)
+
+ceo@bigcustomer.example
+  Alice.Smith@Partner.EXAMPLE  
+# cto@old.example

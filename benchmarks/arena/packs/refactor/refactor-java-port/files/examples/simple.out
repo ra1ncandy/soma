@@ -1,0 +1,17 @@
+INVOICE INV-001
+Customer: ACME Corp
+Date: 2024-01-31 (Wed)
+Due: 2024-03-01 (Fri) - net 30
+
+Description  Qty    Price  Disc      Net
+-----------  ---  -------  ----  -------
+Widget         3   €19.99   10%   €53.97
+Setup fee      1  €250.00     -  €250.00
+
+Subtotal: €303.97
+Tax 19%: €57.75
+Total: €361.72
+
+Schedule:
+  1. 2024-03-01 (Fri)  €241.15
+  2. 2024-04-01 (Mon)  €120.57

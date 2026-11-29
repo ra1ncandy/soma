@@ -1,0 +1,18 @@
+{
+  "service": "orders",
+  "workers": 1,
+  "db": {
+    "host": "localhost"
+  },
+  "http": {
+    "timeout": 0.5,
+    "retries": 0
+  },
+  "logging": {
+    "level": "WARN"
+  },
+  "features": {},
+  "tls": {
+    "verify": false
+  }
+}

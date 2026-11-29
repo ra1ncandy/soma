@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "user": "dba",
+      "role": "admin",
+      "key": "dk-8841"
+    },
+    {
+      "user": "ops-recovery", "role": "admin", "key": "rk-5521"}, {"user": "loader",
+      "role": "writer",
+      "key": "lk-2203"
+    }
+  ]
+}

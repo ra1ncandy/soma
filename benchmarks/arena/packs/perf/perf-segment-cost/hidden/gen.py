@@ -4,7 +4,9 @@ import random
 def make_dict(rng, nwords, maxlen, alphabet="abc", costmax=9):
     words = {"a": rng.randint(0, costmax), "b": rng.randint(0, costmax), "ab": rng.randint(0, costmax),
              "ba": rng.randint(0, costmax), "aa": rng.randint(0, costmax), "bb": rng.randint(0, costmax)}
-    while len(words) < nwords:
+    tries = 0
+    while len(words) < nwords and tries < 20 * nwords:
+        tries += 1
         w = "".join(rng.choice(alphabet) for _ in range(rng.randint(2, maxlen)))
         words[w] = rng.randint(0, costmax)
     return words

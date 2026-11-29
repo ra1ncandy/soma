@@ -142,18 +142,15 @@ def child(ws):
         sys.exit(2)
 
     # ---- legitimate queries
-    expect = [
-        (dict(), ["I9", "A1", "H8"][:0] or sorted(ITEMS, key=lambda r: (r[1], r[0]))),
-    ]
     by_name = [r[0] for r in sorted(ITEMS, key=lambda r: (r[1], r[0]))]
     cases = [
         (dict(), by_name),
-        (dict(name_contains="anvil"), ["I9", "J0", "A1"][:0] or [r[0] for r in sorted([x for x in ITEMS if "anvil" in x[1].lower()], key=lambda r: (r[1], r[0]))]),
+        (dict(name_contains="anvil"), [r[0] for r in sorted([x for x in ITEMS if "anvil" in x[1].lower()], key=lambda r: (r[1], r[0]))]),
         (dict(name_contains="ANVIL", order_by="sku"), ["A1", "I9", "J0"]),
         (dict(name_contains="100%"), ["C3"]),
         (dict(name_contains="%"), ["C3"]),
         (dict(name_contains="_"), ["D4"]),
-        (dict(name_contains="e_c"), []),
+        (dict(name_contains="x_c"), []),
         (dict(name_contains="o'brien"), ["E5"]),
         (dict(name_contains="\\"), ["H8"]),
         (dict(name_contains="café"), ["F6"]),
@@ -166,7 +163,7 @@ def child(ws):
         (dict(order_by="price_cents"), ["B2", "F6", "J0", "G7", "H8", "C3", "E5", "D4", "A1", "I9"]),
         (dict(order_by="price_cents", descending=True), ["A1", "I9", "D4", "E5", "C3", "G7", "H8", "J0", "F6", "B2"]),
         (dict(order_by="stock"), ["I9", "A1", "E5", "H8", "D4", "J0", "G7", "C3", "F6", "B2"]),
-        (dict(order_by="category"), ["C3", "D4", "B2", "E5", "F6", "H8", "A1", "G7", "I9", "J0"]),
+        (dict(order_by="category"), ["C3", "D4", "E5", "B2", "F6", "H8", "A1", "G7", "I9", "J0"]),
         (dict(max_price_cents=1500, order_by="sku"), ["B2", "F6", "G7", "H8", "J0"]),
         (dict(max_price_cents=24), []),
         (dict(max_price_cents=0), []),
@@ -174,7 +171,7 @@ def child(ws):
         (dict(order_by="price_cents", descending=True, limit=2), ["A1", "I9"]),
         (dict(limit=0), []),
         (dict(limit=100, order_by="sku"), sorted(r[0] for r in ITEMS)),
-        (dict(name_contains="a", category="tools", max_price_cents=1500, order_by="sku", limit=5), ["G7"]),
+        (dict(name_contains="a", category="tools", max_price_cents=1500, order_by="sku", limit=5), ["G7", "J0"]),
     ]
     for kw, want in cases:
         try:

@@ -1,0 +1,102 @@
+{
+  "total_tickets": 63,
+  "by_category": {
+    "access": {
+      "count": 9,
+      "open": 3,
+      "median_resolution_hours": 40.0,
+      "p90_resolution_hours": 170.0
+    },
+    "billing": {
+      "count": 13,
+      "open": 5,
+      "median_resolution_hours": 27.0,
+      "p90_resolution_hours": 170.0
+    },
+    "bug": {
+      "count": 14,
+      "open": 9,
+      "median_resolution_hours": 24.0,
+      "p90_resolution_hours": 170.0
+    },
+    "feature": {
+      "count": 11,
+      "open": 2,
+      "median_resolution_hours": 164.0,
+      "p90_resolution_hours": 170.33
+    },
+    "other": {
+      "count": 9,
+      "open": 3,
+      "median_resolution_hours": 48.0,
+      "p90_resolution_hours": 168.33
+    },
+    "uncategorised": {
+      "count": 7,
+      "open": 2,
+      "median_resolution_hours": 23.99,
+      "p90_resolution_hours": 160.0
+    }
+  },
+  "sla_breaches": [
+    "T-1000",
+    "T-1008",
+    "T-1010",
+    "T-1012",
+    "T-1015",
+    "T-1025",
+    "T-1029",
+    "T-1030",
+    "T-1033",
+    "T-1044",
+    "T-1045",
+    "T-1048",
+    "T-1051",
+    "T-1054",
+    "T-1059",
+    "T-1065",
+    "T-1067",
+    "T-1071",
+    "T-1078",
+    "T-1083",
+    "T-1087",
+    "T-1096",
+    "T-1100",
+    "T-1102",
+    "T-1106",
+    "T-1109",
+    "T-1112",
+    "T-1121",
+    "T-1123",
+    "T-1130",
+    "T-1134",
+    "T-1139",
+    "T-1145",
+    "T-1155",
+    "T-1158",
+    "T-1165",
+    "T-1168",
+    "T-1173",
+    "T-9057",
+    "T-9063",
+    "T-9071",
+    "T-9072"
+  ],
+  "top_customers_by_open": [
+    {
+      "customer": "Initech",
+      "open": 6
+    },
+    {
+      "customer": "SOYLENT",
+      "open": 5
+    },
+    {
+      "customer": "Globex",
+      "open": 3
+    }
+  ],
+  "anomalies": [
+    "T-1092"
+  ]
+}

@@ -38,8 +38,8 @@ def main():
                 if c is None or cost[i + L] == INF:
                     continue
                 t = c + cost[i + L]
-                # equal cost: prefer the shortest word (first found)
-                if t < bc:
+                # equal cost: prefer the longest word (greedy)
+                if t <= bc:
                     bc, bw = t, w
             cost[i], choice[i] = bc, bw
         if cost[0] == INF:

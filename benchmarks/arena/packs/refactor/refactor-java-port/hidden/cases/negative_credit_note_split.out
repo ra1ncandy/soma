@@ -1,0 +1,17 @@
+INVOICE CN-7
+Customer: Refunds Ltd
+Date: 2024-02-29 (Thu)
+Due: 2024-03-29 (Fri) - net 1m
+
+Description  Qty   Price  Disc      Net
+-----------  ---  ------  ----  -------
+Return        -3  €33.33     -  -€99.99
+Restocking     1   €5.01     -    €5.01
+
+Subtotal: -€94.98
+Total: -€94.98
+
+Schedule:
+  1. 2024-03-29 (Fri)  -€31.66
+  2. 2024-04-29 (Mon)  -€31.66
+  3. 2024-05-29 (Wed)  -€31.66

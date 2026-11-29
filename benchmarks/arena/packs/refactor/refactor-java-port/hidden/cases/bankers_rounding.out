@@ -1,0 +1,17 @@
+INVOICE R-1
+Customer: Round Co
+Date: 2024-03-04 (Mon)
+Due: 2024-04-03 (Wed) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+half down      1  $0.12     -  $0.12
+half up        1  $0.14     -  $0.14
+tiny           3  $0.00     -  $0.02
+even tax       1  $0.25     -  $0.25
+odd tax        1  $0.35     -  $0.35
+penny          1  $2.68     -  $2.68
+
+Subtotal: $3.56
+Tax 10%: $0.35
+Total: $3.91

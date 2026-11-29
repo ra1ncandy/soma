@@ -1,0 +1,27 @@
+{
+ "q1": 40,
+ "q2": 1,
+ "q3": [
+  "BRINDLE_AUDIT_PATH",
+  "BRINDLE_DATA_DIR",
+  "BRINDLE_LOG_LEVEL",
+  "BRINDLE_NODE_ID",
+  "BRINDLE_SPOOL_MB",
+  "BRINDLE_STATS_PORT",
+  "BRINDLE_TLS_CERT",
+  "BRINDLE_WORKERS"
+ ],
+ "q4": 11,
+ "q5": 4011,
+ "q6": "brindle/http/limits.py",
+ "q7": 515,
+ "q8": [
+  "doctor",
+  "drain",
+  "enqueue",
+  "inspect",
+  "migrate",
+  "replay",
+  "worker"
+ ]
+}

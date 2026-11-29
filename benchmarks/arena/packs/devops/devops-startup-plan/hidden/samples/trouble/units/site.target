@@ -1,0 +1,4 @@
+[Unit]
+Wants=web.service ghost.service
+Requires=queue.service
+After=web.service queue.service

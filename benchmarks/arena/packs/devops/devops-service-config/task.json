@@ -1,0 +1,6 @@
+{
+  "id": "devops-service-config",
+  "category": "devops",
+  "max_calls": 40,
+  "goal": "gen.py generates nginx-like configuration files from a JSON inventory, but the workspace version is a first draft that ignores most of the rules. Rewrite it (Python 3 standard library only) so that it implements SPEC.md exactly: `python3 gen.py INVENTORY.json OUTDIR --env ENV`. SPEC.md defines the inventory format, the layered inheritance (defaults, group chain with extends, service, per-environment overrides, null deleting keys, deep merge of objects but not lists), placeholder substitution, host range expansion, which files are written and when to fail (exit status 2, nothing changed in OUTDIR), and the exact sequence of directives and blocks of every generated file. The grader parses each generated file with its own tokenizer (comments and whitespace are free, arguments may be quoted) and compares the resulting tree, in order, with the expected one for about a hundred generated inventories and every environment, and also checks the error cases, the deletion of stale .conf files and that other files in OUTDIR survive. inventory.example.json is a small example."
+}

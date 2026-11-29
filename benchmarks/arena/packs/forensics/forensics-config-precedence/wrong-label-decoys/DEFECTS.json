@@ -1,0 +1,1 @@
+{"defects": ["array-merged-by-index", "cli-ignored", "env-bool-not-coerced", "env-single-underscore-nesting", "envfile-after-local"]}

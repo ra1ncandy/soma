@@ -1,0 +1,11 @@
+INVOICE 
+Customer: Name: with colon
+Date: 2024-11-11 (Mon)
+Due: 2024-12-11 (Wed) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00

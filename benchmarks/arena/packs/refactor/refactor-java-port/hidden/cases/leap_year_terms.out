@@ -1,0 +1,38 @@
+INVOICE INV-001
+Customer: Leap
+Date: 2024-01-31 (Wed)
+Due: 2024-02-29 (Thu) - net 1m
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00
+
+INVOICE INV-002
+Customer: Leap 2
+Date: 2023-01-31 (Tue)
+Due: 2023-02-28 (Tue) - net 1m
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00
+
+INVOICE INV-003
+Customer: Leap 3
+Date: 2024-02-28 (Wed)
+Due: 2024-03-01 (Fri) - eom + 1
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+x              1  $1.00     -  $1.00
+
+Subtotal: $1.00
+Total: $1.00
+
+Grand totals:
+  USD: $3.00

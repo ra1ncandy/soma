@@ -1,0 +1,12 @@
+INVOICE INV-001
+Customer: Café Münster
+Date: 2024-10-10 (Thu)
+Due: 2024-11-11 (Mon) - net 30
+
+Description               Qty  Price  Disc     Net
+------------------------  ---  -----  ----  ------
+An extremely long descri    1  €1.00     -   €1.00
+Crème brûlée               12  €3.75     -  €45.00
+
+Subtotal: €46.00
+Total: €46.00

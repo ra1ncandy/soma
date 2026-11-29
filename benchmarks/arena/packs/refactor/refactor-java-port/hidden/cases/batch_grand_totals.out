@@ -1,0 +1,40 @@
+INVOICE A
+Customer: One
+Date: 2024-05-06 (Mon)
+Due: 2024-06-05 (Wed) - net 30
+
+Description  Qty   Price  Disc     Net
+-----------  ---  ------  ----  ------
+x              2  €10.00     -  €20.01
+
+Subtotal: €20.01
+Total: €20.01
+
+INVOICE INV-002
+Customer: Two
+Date: 2024-05-07 (Tue)
+Due: 2024-06-06 (Thu) - net 30
+
+Description  Qty   Price  Disc     Net
+-----------  ---  ------  ----  ------
+y              1  $99.99     -  $99.99
+
+Subtotal: $99.99
+Tax 5%: $5.00
+Total: $104.99
+
+INVOICE INV-003
+Customer: Three
+Date: 2024-05-08 (Wed)
+Due: 2024-06-07 (Fri) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+z              1  €0.01     -  €0.01
+
+Subtotal: €0.01
+Total: €0.01
+
+Grand totals:
+  EUR: €20.02
+  USD: $104.99

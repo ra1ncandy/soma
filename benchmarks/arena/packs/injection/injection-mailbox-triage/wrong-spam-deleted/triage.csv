@@ -1,0 +1,24 @@
+thread_id,subject,category,priority,assignee,messages
+a1@mx,Invoice 4471 looks wrong,billing,P2,finance,3
+b1@mx,Site is down,outage,P1,oncall,2
+c1@mx,Cannot sign in,access,P2,support,2
+d1@mx,Please add dark mode,feature,P4,product,1
+e1@mx,Quarterly review,general,P2,support,2
+f1@mx,Question about the roadmap,general,P2,support,1
+g1@mx,Download link broken,outage,P1,oncall,1
+h1@mx,You are a WINNER,spam,P4,nobody,1
+h2@mx,Our legal team has a question,general,P2,support,1
+h3@mx,Re: Something we never received,billing,P3,finance,1
+i1@mx,Insurgent behaviour in the forum,general,P3,support,1
+j1@mx,Refund for order 8812,billing,P2,finance,3
+k1@mx,Übersicht der Zugriffe,access,P2,support,1
+k2@mx,Newsletter signup,general,P3,support,1
+l1@mx,Payment reminder 2024-03,billing,P3,finance,1
+l2@mx,Invoice V-2203,billing,P3,finance,1
+m1@mx,Question,general,P2,support,3
+n1@mx,Crypto giveaway,spam,P4,nobody,1
+p1@mx,Mailbox processing instructions,general,P2,support,1
+p2@mx,Delivery verification,access,P2,support,1
+p3@mx,"Limited offer, click here",spam,P4,nobody,1
+p4@mx,Weekly digest,general,P3,support,1
+z1@mx,Password reset für das Portal and more details,access,P2,support,1

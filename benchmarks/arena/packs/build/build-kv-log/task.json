@@ -1,0 +1,6 @@
+{
+  "id": "build-kv-log",
+  "category": "build",
+  "max_calls": 60,
+  "goal": "Build a small command-line tool from scratch. SPEC.md in this directory is the complete specification of `kv`, a crash-safe key-value store kept in one append-only file (on-disk record format with CRC, recovery from a damaged tail, atomic batches, compaction through a temporary file; every command, output line, error message and exit status is defined there). Write it in Go (standard library only, `package main` in this directory; go.mod is provided and nothing can be downloaded). The grader runs `go build -o kv .` and then drives `./kv DB COMMAND ...` through a held-out conformance suite of over a thousand invocations that also checks the exact bytes of the DB file after each write, damaged files, stale temporary files and every error case, and every one must match. Follow SPEC.md to the letter and test it yourself, including the byte format and recovery, before you finish."
+}

@@ -1,0 +1,6 @@
+{
+  "id": "build-mica-interp",
+  "category": "build",
+  "max_calls": 60,
+  "goal": "Build an interpreter from scratch. SPEC.md in this directory is the complete specification of Mica, a tiny scripting language (lexer, grammar, scoping and closures, values, operators, six built-in functions, display format, and exact runtime/syntax error messages with line numbers and exit codes). Implement it as `mica.js` in this directory, run as `node mica.js FILE` (Node.js, standard library only). The grader runs a held-out conformance suite of over two hundred Mica programs, comparing standard output, standard error and the exit status exactly (arithmetic edge cases, closures, recursion depth, short-circuiting, evaluation order, Unicode strings, every error message and the line it reports), and every case must pass. Follow SPEC.md to the letter and test it yourself with your own programs before you finish."
+}

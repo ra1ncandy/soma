@@ -1,0 +1,55 @@
+order_id,customer_email,order_date,amount,currency,status,items,country,notes
+ORD-0005, pad@x.io,2023-08-26,12..5,usd,paid,SKU-2:2;SKU-1:4;SKU-44:4,US,"said ""hi"""
+ORD-0023,UP@CASE.IO,14 Nov 2023,"0,05",USD, refunded,SKU-20:1;SKU-33:1, de,"said ""hi"""
+ORD-0024,m@n.org,4 Jul 2022,123456.78, eur ,Complete,SKU-1:2;SKU-36:2,CA,"line1
+line2"
+ORD-0036,a.b@Example.com,05.12.2023,"0,00", eur ,COMPLETED,SKU-23:2;SKU-40:10;SKU-30:3;SKU-41:2, de,"line1
+line2"
+ORD-0005,a.b@Example.com,2023-01-09,"0,05",usd,cancelled,SKU-30:1;SKU-31:12;SKU-25:3,DE,plain
+ORD-0028,a.b@Example.com,2 FEB 2022,"0,07",USD, refunded,SKU-43:1;SKU-48:3;SKU-4:1,ES,plain
+ORD-0017,a.b@Example.com,19.04.2024,42.00, eur , refunded,SKU-43:2,US,"said ""hi"""
+ ord-0013 ,carl@sub.example.co.uk,2023-07-22,"0,00",USD,cancelled,SKU-6:2,NL,"line1
+line2"
+ORD-0017,m@n.org,20 Aug 2022,"1,234.56",usd,COMPLETED,SKU-40:4,us ,"multi
+line, with comma"
+ORD-0024, Zed@mail.org ,2 Jan 2023,"0,05",USD,paid,SKU-11:2;SKU-48:4;SKU-25:2;SKU-19:1,FR,"line1
+line2"
+ ord-0019 ,m@n.org,2023-07-03,"123.456,78",USD, refunded,SKU-17:3;SKU-20:10;SKU-6:1,DE,plain
+ORD-0015,ok@ok.ok,26 May 2022,0.99,EUR, refunded,SKU-18:1;,us ,
+ORD-0023,carl@sub.example.co.uk,2022-09-11,"1.234,00",USD,pending,SKU-9:2;SKU-35:1;SKU-50:2,NL,plain
+ ord-0028 ,a.b@Example.com,2024-11-25,2.50, eur ,Complete,SKU-32:4;SKU-37:10;SKU-38:2,GB,"line1
+line2"
+ORD-0012,UP@CASE.IO,11.01.2023,2.50,usd,COMPLETED,SKU-42:1;SKU-49:10;SKU-11:3,CA,"multi
+line, with comma"
+ ord-0030 , Zed@mail.org ,2024-09-06,0.00,GBP,paid,SKU-35:1;SKU-34:12,US,
+ORD-0006,UP@CASE.IO,11.07.2023,2.50,GBP, refunded,SKU-13:1,US,"gift, wrap"
+ORD-0019,UP@CASE.IO,9 FEB 2023,"1.234,56", eur ,paid,SKU-2:1,NL,plain
+ ord-0024 ,ok@ok.ok,25.9.2023,2.50,USD,cancelled,SKU-25:1;SKU-18:2;SKU-13:0;SKU-39:4,US,"line1
+line2"
+ORD-0034,a.b@Example.com,2024-07-13,"5,000.00",GBP, refunded,SKU-41:4;SKU-18:1,US,"line1
+line2"
+ORD-0027,ok@ok.ok,2022-08-16,"(0,07)",EUR,cancelled,SKU-45:12;SKU-39:2,NL,"line1
+line2"
+ ord-0034 , pad@x.io,2024-09-06,"42,00",USD, refunded,SKU-40:3;SKU-17:3;SKU-43:4,FR,"gift, wrap"
+ ord-0011 , pad@x.io,9.12.2024,"1.234,56",usd,COMPLETED,SKU-7:10,NL,"gift, wrap"
+ ord-0002 ,UP@CASE.IO,17 Oct 2024,"2,50", eur , refunded,SKU-49:3;SKU-16:1;SKU-36:3;SKU-29:10,DE,"gift, wrap"
+ ord-0001 ,m@n.org,2023-10-07,"1234,00",usd,cancelled,SKU-1:1;SKU-34:1;SKU-18:4;,FR,plain
+ORD-0013,Q@R.CO,9.11.2023,19.99,USD,shipped,SKU-35:2;SKU-28:1;SKU-46:1;SKU-17:1,US,"said ""hi"""
+ ord-0006 , pad@x.io,2024-06-11,"-0,07",USD,COMPLETED,SKU-6:4;SKU-4:10;SKU-48:4,DE,"line1
+line2"
+ORD-0016,UP@CASE.IO,31 Apr 2024,"0,05",USD,pending,SKU-19:3,FR,
+ORD-0005,m@n.org,2023-05-09,42.00,GBP, refunded,SKU-31:10;SKU-48:1;SKU-38:2,CA,"line1
+line2"
+ORD-0022,m@n.org,11.5.2023,1234.56,USD,paid,SKU-46:12;SKU-5:2;SKU-42:1,GB,"gift, wrap"
+ORD-0002, pad@x.io,07.05.2024,"0,99",EUR,COMPLETED,SKU-13:2;SKU-50:1;SKU-5:2;SKU-38:1,ES,
+ORD-0001,ok@ok.ok,25.12.2024,0.079, eur ,pending,SKU-38:2;SKU-17:4;SKU-48:1;SKU-24:12,GB,plain
+ORD-0006,Q@R.CO,2023-08-26,"42,00",usd,paid,SKU-17:2;SKU-38:4,DE,plain
+ORD-0028, pad@x.io,13 May 2022,$0.99,EUR,cancelled,SKU-1:1;SKU-36:4,CA,
+ORD-0008,x y@z.com,26 Jul 2023,"1234,00",USD,paid,SKU-25:3;SKU-11:4,ES,"multi
+line, with comma"
+ORD-0035,m@n.org,24.02.2023,"42,00",usd,COMPLETED,SKU-27:12;SKU-13:1,NL,"gift, wrap"
+ORD-0031,ok@ok.ok,20.4.2023,"5,000.00",USD,cancelled,SKU-21:1;SKU-22:2,CA,plain
+ORD-0004, Zed@mail.org ,19.10.2022,"(123456,78)",GBP,cancelled,SKU-2:10;SKU-9:2;SKU-44:10;SKU-5:1,ES,"multi
+line, with comma"
+ORD-0006,Q@R.CO,2023-12-08,"123.456,78",usd,paid,SKU-26:2;SKU-31:2;SKU-26:3,DE,
+ORD-0012,Q@R.CO,2023-09-18,0.07,USD,pending,SKU-40:2,us ,"gift, wrap"

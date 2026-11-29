@@ -1,0 +1,36 @@
+{
+  "service": "orders",
+  "workers": 4,
+  "http": {
+    "timeout_ms": 45000
+  },
+  "cache": {
+    "ttl": 900,
+    "backend": "redis"
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "/var/log/orders-staging.log"
+  },
+  "auth": {
+    "admins": [
+      "alice"
+    ]
+  },
+  "tls": {
+    "verify": true,
+    "min_version": "1.2"
+  },
+  "retry": {
+    "max": 3,
+    "backoff_ms": 200
+  },
+  "database": {
+    "host": "db.staging.internal",
+    "ssl": true,
+    "pool_size": 8
+  },
+  "features": {
+    "new_billing": true
+  }
+}

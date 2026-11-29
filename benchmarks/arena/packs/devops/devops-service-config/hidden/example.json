@@ -1,0 +1,14 @@
+{
+  "envs": ["dev", "staging", "prod"],
+  "defaults": {"port": 8080, "headers": {"X-Frame-Options": "DENY"}, "log_format": "main"},
+  "groups": {
+    "web": {"domains": ["${name}.example.com"], "tls": {"hsts": true}, "rate_limit": 20},
+    "internal": {"extends": "web", "tls": null, "rate_limit": null, "headers": {"X-Frame-Options": null, "X-Internal": "1"}}
+  },
+  "services": [
+    {"name": "shop", "group": "web", "hosts": ["shop-{01..03}.int", {"host": "shop-spare.int", "backup": true, "envs": ["prod"]}],
+     "locations": [{"path": "/"}, {"path": "/static/", "proxy": false, "root": "/srv/shop", "cache_seconds": 3600}],
+     "health": "/healthz", "overrides": {"dev": {"hosts": ["localhost"], "tls": false}}},
+    {"name": "admin", "group": "internal", "hosts": ["admin.int"], "envs": ["staging", "prod"], "maintenance": true}
+  ]
+}

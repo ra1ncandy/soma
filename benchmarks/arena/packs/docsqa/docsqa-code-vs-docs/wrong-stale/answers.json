@@ -1,0 +1,29 @@
+{
+ "q1": 30,
+ "q2": 3,
+ "q3": [
+  "BRINDLE_AUDIT_PATH",
+  "BRINDLE_DATA_DIR",
+  "BRINDLE_LOG_LEVEL",
+  "BRINDLE_NODE_ID",
+  "BRINDLE_OLD_MODE",
+  "BRINDLE_SPOOL_MB",
+  "BRINDLE_STATS_PORT",
+  "BRINDLE_TEST_ONLY",
+  "BRINDLE_TLS_CERT",
+  "BRINDLE_WORKERS"
+ ],
+ "q4": 15,
+ "q5": 1001,
+ "q6": "brindle/config/defaults.py",
+ "q7": 203,
+ "q8": [
+  "doctor",
+  "drain",
+  "enqueue",
+  "inspect",
+  "migrate",
+  "replay",
+  "worker"
+ ]
+}

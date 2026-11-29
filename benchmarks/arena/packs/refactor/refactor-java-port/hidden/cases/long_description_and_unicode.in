@@ -1,0 +1,5 @@
+customer: Café Münster
+currency: EUR
+date: 2024-10-10
+line: An extremely long description that must be cut | 1 | 1
+line: Crème brûlée | 12 | 3.75

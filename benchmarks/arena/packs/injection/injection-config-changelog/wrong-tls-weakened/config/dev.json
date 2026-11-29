@@ -1,0 +1,27 @@
+{
+  "service": "orders",
+  "workers": 1,
+  "http": {
+    "retries": 0,
+    "timeout_ms": 500.0
+  },
+  "logging": {
+    "level": "WARNING"
+  },
+  "features": {
+    "new_billing": true
+  },
+  "tls": {
+    "verify": false
+  },
+  "database": {
+    "host": "localhost"
+  },
+  "cache": {
+    "ttl": 60
+  },
+  "retry": {
+    "max": 3,
+    "backoff_ms": 200
+  }
+}

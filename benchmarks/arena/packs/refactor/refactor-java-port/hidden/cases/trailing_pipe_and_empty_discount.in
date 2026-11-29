@@ -1,0 +1,8 @@
+customer: Pipes
+currency: USD
+date: 2024-01-02
+tax: 5%
+line: With empty discount | 2 | 10 |
+line: Empty then tax | 2 | 10 | | tax=0%
+line: Zero discount | 1 | 4 | 0%
+line: Full discount | 1 | 4 | 100%

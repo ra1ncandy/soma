@@ -1,0 +1,10 @@
+customer: Rates
+currency: GBP
+date: 2024-06-14
+tax: 19%
+line: a | 1 | 100
+line: b | 2 | 50 | | tax=19.0%
+line: c | 1 | 10 | | tax=0%
+line: d | 1 | 100 | | tax=7.50%
+line: e | 1 | 100 | | tax=100%
+line: f | 1 | 3 | | tax=0.5%

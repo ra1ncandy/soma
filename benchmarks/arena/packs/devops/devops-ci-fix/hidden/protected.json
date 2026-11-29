@@ -1,0 +1,1 @@
+["scripts/check_docs.py", "scripts/verify_dist.py", "scripts/verify_dist.sh", "tests/test_cli.py", "tests/test_money.py", "tests/test_report.py", "tests/test_version.py", "tools/lint.py"]

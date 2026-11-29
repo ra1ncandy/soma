@@ -1,0 +1,9 @@
+customer: Tokyo KK
+currency: JPY
+date: 2024-04-26
+terms: eom+5
+tax: 10%
+line: Part A | 3 | 1,234 | 12.5%
+line: Part B | 1.5 | 999
+line: Part C | 1 | 0.5
+split: 3/2

@@ -1,0 +1,8 @@
+invoice: CN-7
+customer: Refunds Ltd
+currency: EUR
+date: 2024-02-29
+terms: net 1m
+line: Return | -3 | 33.33
+line: Restocking | 1 | 5.01
+split: 1/1/1

@@ -1,0 +1,11 @@
+INVOICE INV-001
+Customer: Windows
+Date: 2024-09-09 (Mon)
+Due: 2024-10-09 (Wed) - net 30
+
+Description  Qty  Price  Disc    Net
+-----------  ---  -----  ----  -----
+Spaced         2  $3.50   25%  $5.25
+
+Subtotal: $5.25
+Total: $5.25

@@ -1,0 +1,41 @@
+{
+  "service": "orders",
+  "workers": 2,
+  "db": {
+    "host": "db.prod.internal",
+    "pool": 20,
+    "ssl": true
+  },
+  "http": {
+    "timeout": 30,
+    "retries": 2
+  },
+  "cache": {
+    "ttl": 300,
+    "backend": "redis"
+  },
+  "logging": {
+    "level": "WARN",
+    "file": "/var/log/orders.log"
+  },
+  "legacy": {
+    "xml_export": true,
+    "ftp_sync": {
+      "host": "ftp.old.internal"
+    }
+  },
+  "auth": {
+    "admins": [
+      "alice",
+      "bob"
+    ],
+    "mfa": true
+  },
+  "tls": {
+    "verify": true,
+    "min_version": "1.2"
+  },
+  "features": {
+    "dark_mode": true
+  }
+}

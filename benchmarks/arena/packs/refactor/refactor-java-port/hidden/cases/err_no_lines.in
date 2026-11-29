@@ -1,0 +1,8 @@
+customer: A
+currency: EUR
+date: 2024-01-01
+---
+customer: B
+currency: EUR
+date: 2024-01-01
+line: x | 1 | 1

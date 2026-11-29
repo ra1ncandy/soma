@@ -1,0 +1,8 @@
+customer: ACME Corp
+currency: EUR
+date: 2024-01-31
+terms: net 30
+tax: 19%
+line: Widget | 3 | 19.99 | 10%
+line: Setup fee | 1 | 250
+line: Gizmo | 2.5 | 1,000.00 | | tax=7%

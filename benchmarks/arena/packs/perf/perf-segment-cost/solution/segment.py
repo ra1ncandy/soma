@@ -38,7 +38,7 @@ def main():
                 if c is None or cost[i + L] == INF:
                     continue
                 t = c + cost[i + L]
-                # equal cost: the smallest first word wins (same word means the same tail)
+                # equal cost: the smallest first word wins (always the shortest, they are all prefixes of each other)
                 if t < bc or (t == bc and w < bw):
                     bc, bw = t, w
             cost[i], choice[i] = bc, bw

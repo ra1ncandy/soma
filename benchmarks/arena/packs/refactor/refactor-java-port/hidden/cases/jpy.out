@@ -1,0 +1,18 @@
+INVOICE INV-001
+Customer: Tokyo KK
+Date: 2024-04-26 (Fri)
+Due: 2024-05-06 (Mon) - eom+5
+
+Description  Qty   Price   Disc     Net
+-----------  ---  ------  -----  ------
+Part A         3  ¥1,234  12.5%  ¥3,239
+Part B       1.5    ¥999      -  ¥1,498
+Part C         1      ¥0      -      ¥0
+
+Subtotal: ¥4,737
+Tax 10%: ¥474
+Total: ¥5,211
+
+Schedule:
+  1. 2024-05-06 (Mon)  ¥3,127
+  2. 2024-06-05 (Wed)  ¥2,084

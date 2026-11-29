@@ -1,0 +1,8 @@
+{
+  "port": 3000,
+  "log_level": "info",
+  "db": {"host": "localhost", "port": 5432, "pool": {"min": 1, "max": 10}},
+  "features": {"beta": true, "audit": false},
+  "allowed_origins": ["http://localhost:3000", "http://127.0.0.1:3000", "http://dev.example.test"],
+  "cache": {"ttl": 60}
+}

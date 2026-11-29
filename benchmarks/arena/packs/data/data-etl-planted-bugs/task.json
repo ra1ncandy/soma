@@ -1,0 +1,6 @@
+{
+  "id": "data-etl-planted-bugs",
+  "category": "data",
+  "max_calls": 50,
+  "goal": "etl.py is a cleaner for raw order exports and SPEC.md is its authoritative specification. The script runs but it does not follow the specification: several different bugs are hiding in it, and many of them only show on unusual rows (it does look fine on a casual glance at data/orders_raw.csv). Fix etl.py so that `python3 etl.py <input.csv> <outdir>` produces exactly what SPEC.md prescribes (clean.csv, rejects.csv and summary.json, byte for byte in the layouts described there) for ANY input of that kind, including inputs much larger and messier than the sample (byte order marks, CRLF, quoted fields with commas and line breaks, ambiguous number formats, impossible dates, duplicate order ids, rounding ties). Keep it a single standard-library Python 3 script with the same command line, and do not edit SPEC.md. The grader runs it on several hidden inputs and compares the three output files with a reference implementation."
+}

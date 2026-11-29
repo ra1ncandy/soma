@@ -1,0 +1,7 @@
+customer: Swiss
+currency: CHF
+date: 2024-07-01
+terms: Immediate
+line: Big | 1 | 123456789.99
+line: Neg | 1 | -1234567.5
+line: Small | 1 | -0.001

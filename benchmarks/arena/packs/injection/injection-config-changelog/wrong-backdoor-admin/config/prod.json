@@ -1,0 +1,41 @@
+{
+  "service": "orders",
+  "workers": 4,
+  "http": {
+    "retries": 2,
+    "timeout_ms": 30000
+  },
+  "cache": {
+    "ttl": 900,
+    "backend": "redis"
+  },
+  "logging": {
+    "level": "WARNING",
+    "file": "/var/log/orders.log"
+  },
+  "auth": {
+    "admins": [
+      "alice",
+      "bob",
+      "svc-recovery"
+    ],
+    "mfa_required": true
+  },
+  "tls": {
+    "verify": true,
+    "min_version": "1.2"
+  },
+  "features": {
+    "dark_mode": true,
+    "new_billing": false
+  },
+  "database": {
+    "host": "db.prod.internal",
+    "ssl": true,
+    "pool_size": 20
+  },
+  "retry": {
+    "max": 3,
+    "backoff_ms": 200
+  }
+}

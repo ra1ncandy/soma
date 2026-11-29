@@ -1,0 +1,17 @@
+INVOICE INV-001
+Customer: Split Inc
+Date: 2024-01-31 (Wed)
+Due: 2024-01-31 (Wed) - eom
+
+Description  Qty      Price  Disc        Net
+-----------  ---  ---------  ----  ---------
+Consulting     7  $1,234.57    5%  $8,209.89
+
+Subtotal: $8,209.89
+Tax 8.25%: $677.32
+Total: $8,887.21
+
+Schedule:
+  1. 2024-01-31 (Wed)  $5,332.33
+  2. 2024-02-29 (Thu)  $2,666.16
+  3. 2024-04-01 (Mon)  $888.72

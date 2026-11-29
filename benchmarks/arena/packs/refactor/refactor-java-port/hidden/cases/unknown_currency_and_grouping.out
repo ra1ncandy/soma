@@ -1,0 +1,13 @@
+INVOICE INV-001
+Customer: Swiss
+Date: 2024-07-01 (Mon)
+Due: 2024-07-01 (Mon) - immediate
+
+Description  Qty               Price  Disc                 Net
+-----------  ---  ------------------  ----  ------------------
+Big            1  CHF 123,456,789.99     -  CHF 123,456,789.99
+Neg            1   -CHF 1,234,567.50     -   -CHF 1,234,567.50
+Small          1            CHF 0.00     -            CHF 0.00
+
+Subtotal: CHF 122,222,222.49
+Total: CHF 122,222,222.49

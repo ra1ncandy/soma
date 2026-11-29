@@ -1,0 +1,15 @@
+customer: A
+currency: USD
+date: 2024-01-01
+line: x | 1 | 1
+---
+invoice: Custom
+customer: B
+currency: USD
+date: 2024-01-01
+line: x | 1 | 1
+---
+customer: C
+currency: USD
+date: 2024-01-01
+line: x | 1 | 1
