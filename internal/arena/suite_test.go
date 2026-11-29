@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // callingContestant makes a task-specific number of model calls, then writes done.txt.
@@ -151,6 +152,39 @@ func TestProxyDoesNotChargeUpstreamErrorsToCallBudget(t *testing.T) {
 	}
 	if u := p.End("s"); u.Calls != 2 || u.UpstreamErrors != 2 || u.Refused != 1 {
 		t.Fatalf("usage = %+v", u)
+	}
+}
+
+// Anthropic bills one-hour cache writes at 2x input, five-minute ones at 1.25x.
+func TestProxyPricesOneHourCacheWrites(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"type":"message","content":[],"usage":{"input_tokens":100,"cache_read_input_tokens":0,"cache_creation_input_tokens":1000,"cache_creation":{"ephemeral_5m_input_tokens":400,"ephemeral_1h_input_tokens":600},"output_tokens":10}}`)
+	}))
+	defer up.Close()
+	p, err := NewProxy(up.URL+"/v1", "k", Price{Input: 2, Cached: 0.1, Output: 10}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	p.Begin("s", 5)
+	resp, err := http.Post(p.BaseURL()+"/messages", "application/json", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	// The proxy meters a call when it has finished relaying the body, just after the client's read.
+	var u Usage
+	for i := 0; i < 200; i++ {
+		if u = p.End("s"); u.OutputTokens > 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	// 100 uncached at $2, 400 at 1.25 x $2, 600 at 2 x $2, 10 output at $10, per million.
+	want := (100*2 + 400*2.5 + 600*4 + 10*10) / 1e6
+	if u.CacheWriteTokens != 1000 || u.CacheWrite1hTokens != 600 || math.Abs(u.CostUSD-want) > 1e-12 {
+		t.Fatalf("usage = %+v, want cost %.9f", u, want)
 	}
 }
 

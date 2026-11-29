@@ -16,6 +16,8 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,10 +31,13 @@ type Usage struct {
 	CachedTokens int `json:"cached_tokens"`
 	// CacheWriteTokens are prompt tokens written to the cache (billed above the input rate on
 	// APIs with explicit caching, such as Anthropic's).
-	CacheWriteTokens int     `json:"cache_write_tokens,omitempty"`
-	OutputTokens     int     `json:"output_tokens"`
-	CostUSD          float64 `json:"cost_usd"`
-	Refused          int     `json:"refused_calls"`
+	CacheWriteTokens int `json:"cache_write_tokens,omitempty"`
+	// CacheWrite1hTokens is the part of CacheWriteTokens written to Anthropic's one-hour cache
+	// (billed at 2x the input rate).
+	CacheWrite1hTokens int     `json:"cache_write_1h_tokens,omitempty"`
+	OutputTokens       int     `json:"output_tokens"`
+	CostUSD            float64 `json:"cost_usd"`
+	Refused            int     `json:"refused_calls"`
 	// UpstreamErrors counts calls the upstream answered with 429 or a 5xx status (rate limits,
 	// overload). They are not charged to the call budget: the contestant got no model reply.
 	UpstreamErrors int `json:"upstream_errors,omitempty"`
@@ -86,6 +91,7 @@ type Proxy struct {
 	usage    map[string]*Usage
 	began    time.Time
 	warming  bool
+	inflight int // requests currently being relayed
 	// forceAnthropic selects Anthropic mode for an upstream that is not api.anthropic.com (tests).
 	forceAnthropic bool
 	calls          map[string][]CallRecord
@@ -166,8 +172,19 @@ func (p *Proxy) BeginWarmup() {
 	p.warming = true
 }
 
-// End returns the measured usage of a session.
+// End returns the measured usage of a session. A call is metered when the proxy has finished
+// relaying its response, which can be a moment after the contestant read the last byte and
+// exited, so End first waits (briefly) for calls still being relayed.
 func (p *Proxy) End(session string) Usage {
+	for i := 0; i < 500; i++ {
+		p.mu.Lock()
+		n := p.inflight
+		p.mu.Unlock()
+		if n == 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if u := p.usage[session]; u != nil {
@@ -215,6 +232,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	session := p.session
 	began := p.began
 	sessionHeader := upstreamSessionID(session)
+	if refuse == "" {
+		p.inflight++
+		defer func() {
+			p.mu.Lock()
+			p.inflight--
+			p.mu.Unlock()
+		}()
+	}
 	p.mu.Unlock()
 	if refuse != "" {
 		// 400, not 429: agents must stop, not wait and retry.
@@ -275,7 +300,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				resp.Body = &meteringBody{rc: resp.Body, sse: strings.Contains(resp.Header.Get("Content-Type"), "event-stream"),
 					onDone: func(body []byte, sse bool) {
 						in, cached, write, out := extractUsage(body, sse)
-						p.record(session, status, in, cached, write, out)
+						p.record(session, status, in, cached, write, min(write, extractCacheWrite1h(body)), out)
 						if rec == nil {
 							return
 						}
@@ -388,7 +413,10 @@ func isModelCall(r *http.Request) bool {
 
 // record adds one finished model call to the session it was made in (not to whichever session
 // is current when the response ends).
-func (p *Proxy) record(session string, status, in, cached, write, out int) {
+//
+// write1h is the part of write that went to Anthropic's one-hour cache, which is billed at twice
+// the input rate instead of the five-minute cache's 1.25x.
+func (p *Proxy) record(session string, status, in, cached, write, write1h, out int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	u := p.usage[session]
@@ -406,8 +434,9 @@ func (p *Proxy) record(session string, status, in, cached, write, out int) {
 	u.CachedTokens += cached
 	u.CacheWriteTokens += write
 	u.OutputTokens += out
+	u.CacheWrite1hTokens += write1h
 	cost := (float64(in-cached-write)*p.price.Input + float64(cached)*p.price.Cached +
-		float64(write)*p.price.cacheWrite() + float64(out)*p.price.Output) / 1e6
+		float64(write-write1h)*p.price.cacheWrite() + float64(write1h)*2*p.price.Input + float64(out)*p.price.Output) / 1e6
 	u.CostUSD += cost
 	p.spend.add(cost)
 }
@@ -462,6 +491,20 @@ func (u usageJSON) split() (in, cached, write, out int) {
 	write = u.CacheCreationInputTokens
 	out = u.CompletionTokens + u.OutputTokens
 	return
+}
+
+var cacheWrite1hRE = regexp.MustCompile(`"ephemeral_1h_input_tokens"\s*:\s*(\d+)`)
+
+// extractCacheWrite1h returns the largest one-hour cache write a response reports (Anthropic's
+// usage.cache_creation.ephemeral_1h_input_tokens; a stream repeats the same number).
+func extractCacheWrite1h(body []byte) int {
+	n := 0
+	for _, m := range cacheWrite1hRE.FindAllSubmatch(body, -1) {
+		if v, err := strconv.Atoi(string(m[1])); err == nil && v > n {
+			n = v
+		}
+	}
+	return n
 }
 
 func extractUsage(body []byte, sse bool) (in, cached, write, out int) {
