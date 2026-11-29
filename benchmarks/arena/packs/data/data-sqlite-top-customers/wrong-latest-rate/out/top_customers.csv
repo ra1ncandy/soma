@@ -1,0 +1,16 @@
+country,rank,customer_id,name,orders,net_eur_cents
+DE,1,1,Jonas de Vries,12,418359
+DE,2,6,Jonas Novak,10,388340
+DE,3,21,Greta Dubois,18,344354
+ES,1,8,Farid Meyer,22,376763
+ES,2,18,Luca Smith,26,325257
+ES,3,38,"Farid Kowalski, Jr.",18,297280
+FR,1,42,Luca Garcia,20,307332
+FR,2,7,Ana Garcia,20,262166
+FR,3,17,Greta Dubois,20,262130
+IT,1,25,Kira Garcia,19,341258
+IT,2,35,Luca de Vries,19,305482
+IT,3,45,Ben Meyer,25,287703
+NL,1,19,Luca Meyer,21,315717
+NL,2,39,Ana Dubois,19,239866
+NL,3,44,Ines Rossi,22,231431

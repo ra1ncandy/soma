@@ -1,0 +1,6 @@
+{
+  "gateway": {"upstream_timeout_ms": 5000, "max_conns": 800},
+  "orders": {"db": {"pool": 40}},
+  "payments": {"pool_size": 24},
+  "inventory": {"reconcile_interval_s": 30, "cache_ttl_s": 120}
+}

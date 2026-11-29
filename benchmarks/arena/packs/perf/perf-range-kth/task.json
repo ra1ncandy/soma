@@ -1,0 +1,6 @@
+{
+  "id": "perf-range-kth",
+  "category": "perf",
+  "max_calls": 30,
+  "goal": "solve.py answers k-th-smallest-in-a-range queries correctly but far too slowly. Make it fast without changing what it prints.\n\nInterface (unchanged): `python3 solve.py` reads stdin and writes stdout. Input: first line `n q`; second line the n integers a[1..n] (each fits in a signed 64-bit integer; duplicates, negatives and extremes occur; n >= 1, q >= 0); then q lines `l r k` with 1 <= l <= r <= n and 1 <= k <= r-l+1. Output: one line per query, in input order, holding the k-th smallest value of a[l..r] counting duplicates (so for window values 5 5 9, k=2 gives 5 and k=3 gives 9); no output at all when q is 0.\n\nRequirement: with n = q = 50000 (queries whose ranges are typically thousands of elements wide) the program must finish in under 4 seconds on this machine, and the output must match the current implementation byte for byte on every input, including tiny, all-equal and duplicate-heavy ones. Standard library only (no numpy). data/big.txt is a sample input of that size to time yourself on. Keep the program in solve.py with the same command line."
+}

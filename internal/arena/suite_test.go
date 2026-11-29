@@ -1,0 +1,293 @@
+package arena
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+// callingContestant makes a task-specific number of model calls, then writes done.txt.
+type callingContestant struct {
+	name  string
+	calls func(Task) int
+}
+
+func (c callingContestant) Name() string    { return c.name }
+func (c callingContestant) Version() string { return "test" }
+func (c callingContestant) Run(ctx context.Context, cfg RunConfig, task Task, dir string) (string, error) {
+	for i := 0; i < c.calls(task); i++ {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, cfg.ProxyBaseURL+"/chat/completions", strings.NewReader("{}"))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return "", err
+		}
+		_, _ = io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+	}
+	return "", os.WriteFile(filepath.Join(dir, "done.txt"), []byte(c.name), 0o644)
+}
+
+// Attempts running at the same time must each be billed for their own calls, share one spend
+// total, and come back in plan order.
+func TestRunnerMetersConcurrentAttemptsSeparately(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":1}}`)
+	}))
+	defer up.Close()
+	p, err := NewProxy(up.URL+"/v1", "k", Price{Input: 1, Output: 1}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	var tasks []Task
+	for i := 1; i <= 6; i++ {
+		tasks = append(tasks, Task{ID: fmt.Sprintf("t%d", i), MaxCalls: 50, Category: "c",
+			GradeFunc: func(_ context.Context, dir string) (bool, string) {
+				_, err := os.Stat(filepath.Join(dir, "done.txt"))
+				return err == nil, ""
+			}})
+	}
+	n := func(mult int) func(Task) int {
+		return func(t Task) int { return mult * int(t.ID[1]-'0') }
+	}
+	r := &Runner{Proxy: p, Config: RunConfig{Model: "m"}, Tasks: tasks, Repeats: 2, Jobs: 4,
+		Contestants: []Contestant{callingContestant{"a", n(1)}, callingContestant{"b", n(3)}}}
+	results, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 24 {
+		t.Fatalf("got %d results, want 24", len(results))
+	}
+	total := 0.0
+	for i, res := range results {
+		wantRep, wantTask := i/12+1, tasks[(i%12)/2].ID
+		wantC := []string{"a", "b"}[i%2]
+		if wantRep == 2 { // contestant order alternates per repeat
+			wantC = []string{"b", "a"}[i%2]
+		}
+		if res.Repeat != wantRep || res.Task != wantTask || res.Contestant != wantC {
+			t.Fatalf("result %d is %s/%s#%d, want %s/%s#%d", i, res.Contestant, res.Task, res.Repeat, wantC, wantTask, wantRep)
+		}
+		want := int(res.Task[1] - '0')
+		if res.Contestant == "b" {
+			want *= 3
+		}
+		if res.Usage.Calls != want || res.Usage.InputTokens != 10*want || !res.Passed {
+			t.Fatalf("%s/%s#%d: usage %+v passed=%v, want %d calls", res.Contestant, res.Task, res.Repeat, res.Usage, res.Passed, want)
+		}
+		total += res.Usage.CostUSD
+	}
+	if math.Abs(p.SpentUSD()-total) > 1e-12 {
+		t.Fatalf("shared spend %.9f != sum of attempts %.9f", p.SpentUSD(), total)
+	}
+}
+
+// The spend cap covers all lanes together: a concurrent run stops once it is reached.
+func TestRunnerStopsAtSharedSpendCap(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"choices":[],"usage":{"prompt_tokens":1000000,"completion_tokens":0}}`)
+	}))
+	defer up.Close()
+	p, err := NewProxy(up.URL+"/v1", "k", Price{Input: 1, Output: 1}, 3) // each call costs $1
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	var tasks []Task
+	for i := 0; i < 20; i++ {
+		tasks = append(tasks, Task{ID: fmt.Sprintf("t%02d", i), MaxCalls: 5, GradeFunc: func(context.Context, string) (bool, string) { return true, "" }})
+	}
+	r := &Runner{Proxy: p, Config: RunConfig{Model: "m"}, Tasks: tasks, Jobs: 3,
+		Contestants: []Contestant{callingContestant{"a", func(Task) int { return 1 }}}}
+	results, err := r.Run(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "spend cap") {
+		t.Fatalf("err = %v, want spend cap", err)
+	}
+	// Three lanes may each have one call in flight when the cap is hit.
+	if len(results) < 3 || len(results) > 6 || p.SpentUSD() > 6 {
+		t.Fatalf("ran %d attempts and spent $%.0f against a $3 cap", len(results), p.SpentUSD())
+	}
+}
+
+// A rate-limited call gave the contestant nothing, so it must not use up the call budget.
+func TestProxyDoesNotChargeUpstreamErrorsToCallBudget(t *testing.T) {
+	var n atomic.Int32
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if n.Add(1) <= 2 {
+			http.Error(w, `{"error":"slow down"}`, http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, `{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":1}}`)
+	}))
+	defer up.Close()
+	p, err := NewProxy(up.URL+"/v1", "k", Price{Input: 1, Output: 1}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	p.Begin("s", 2)
+	var codes []int
+	for i := 0; i < 5; i++ {
+		resp, err := http.Post(p.BaseURL()+"/chat/completions", "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		codes = append(codes, resp.StatusCode)
+	}
+	if fmt.Sprint(codes) != "[429 429 200 200 400]" {
+		t.Fatalf("status codes %v, want two 429s, two served calls, then the budget refusal", codes)
+	}
+	if u := p.End("s"); u.Calls != 2 || u.UpstreamErrors != 2 || u.Refused != 1 {
+		t.Fatalf("usage = %+v", u)
+	}
+}
+
+func writePack(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for rel, body := range files {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestPackLoadAndValidate(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not installed")
+	}
+	root := t.TempDir()
+	grader := `import sys, os
+ws = sys.argv[1]
+want = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hidden", "want.txt")).read().strip()
+got = open(os.path.join(ws, "out.txt")).read().strip() if os.path.exists(os.path.join(ws, "out.txt")) else ""
+assert os.path.exists(os.path.join(ws, "made-by-setup")), "setup.sh did not run"
+print("PASS" if got == want else "FAIL: got %r" % got)
+sys.exit(0 if got == want else 1)
+`
+	writePack(t, root, map[string]string{
+		"math/add/task.json":         `{"goal":"Write the sum of the numbers in in.txt to out.txt.","max_calls":5}`,
+		"math/add/files/in.txt":      "2 3\n",
+		"math/add/setup.sh":          "touch made-by-setup\n",
+		"math/add/grader.py":         grader,
+		"math/add/hidden/want.txt":   "5\n",
+		"math/add/solution/out.txt":  "5\n",
+		"math/add/wrong-cat/out.txt": "23\n",
+	})
+	tasks, err := LoadPacks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tasks) != 1 || tasks[0].ID != "add" || tasks[0].Category != "math" || tasks[0].MaxCalls != 5 {
+		t.Fatalf("loaded %+v", tasks)
+	}
+	if v := ValidateTask(context.Background(), tasks[0]); !v.OK() {
+		t.Fatalf("valid task rejected: %+v", v)
+	}
+	// The workspace a contestant sees holds the starting files only.
+	ws := t.TempDir()
+	if err := tasks[0].Seed(ws); err != nil {
+		t.Fatal(err)
+	}
+	for _, held := range []string{"grader.py", "hidden", "solution", "task.json", "setup.sh"} {
+		if _, err := os.Stat(filepath.Join(ws, held)); err == nil {
+			t.Fatalf("%s leaked into the workspace", held)
+		}
+	}
+
+	// A grader that accepts a listed wrong result is caught.
+	writePack(t, root, map[string]string{"math/add/hidden/want.txt": "5\n", "math/add/wrong-same/out.txt": "5\n"})
+	if v := ValidateTask(context.Background(), tasks[0]); v.OK() || !strings.Contains(v.Detail, "wrong-same") {
+		t.Fatalf("accepted wrong overlay not reported: %+v", v)
+	}
+	_ = os.RemoveAll(filepath.Join(root, "math/add/wrong-same"))
+
+	// So is a grader that passes the untouched workspace, and a reference that fails.
+	writePack(t, root, map[string]string{"math/add/files/out.txt": "5\n"})
+	if v := ValidateTask(context.Background(), tasks[0]); v.OK() || v.SeedRejected {
+		t.Fatalf("grader passing the seed not reported: %+v", v)
+	}
+	_ = os.Remove(filepath.Join(root, "math/add/files/out.txt"))
+	writePack(t, root, map[string]string{"math/add/solution/out.txt": "6\n"})
+	if v := ValidateTask(context.Background(), tasks[0]); v.OK() || v.ReferenceAccepted {
+		t.Fatalf("failing reference not reported: %+v", v)
+	}
+
+	// Two tasks may not share an id.
+	writePack(t, root, map[string]string{"other/add/task.json": `{"goal":"x","max_calls":1}`, "other/add/grader.py": "print('PASS')\n"})
+	if _, err := LoadPacks(root); err == nil || !strings.Contains(err.Error(), "used by both") {
+		t.Fatalf("duplicate id error = %v", err)
+	}
+}
+
+// Every task pack shipped in the repository must validate. It runs each grader several times, so
+// it is opt-in: SOMA_ARENA_VALIDATE_PACKS=1 go test ./internal/arena -run TestRepositoryPacksValidate
+func TestRepositoryPacksValidate(t *testing.T) {
+	if os.Getenv("SOMA_ARENA_VALIDATE_PACKS") == "" {
+		t.Skip("set SOMA_ARENA_VALIDATE_PACKS=1 to validate benchmarks/arena/packs")
+	}
+	tasks, err := LoadPacks(filepath.Join("..", "..", "benchmarks", "arena", "packs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range tasks {
+		t.Run(task.ID, func(t *testing.T) {
+			t.Parallel()
+			if v := ValidateTask(context.Background(), task); !v.OK() {
+				t.Fatalf("%+v", v)
+			}
+		})
+	}
+}
+
+func TestHeadToHead(t *testing.T) {
+	var results []Result
+	add := func(task, c string, passes, n int, cost float64) {
+		for i := 0; i < n; i++ {
+			results = append(results, Result{Task: task, Category: "x", Contestant: c, Repeat: i + 1, Passed: i < passes, WallSec: 10, Usage: Usage{CostUSD: cost}})
+		}
+	}
+	add("t1", "soma", 2, 2, 1)
+	add("t1", "hermes", 1, 2, 4)
+	add("t2", "soma", 0, 2, 1)
+	add("t2", "hermes", 2, 2, 4)
+	add("t3", "soma", 2, 2, 1)
+	add("t3", "hermes", 2, 2, 4)
+	add("t4", "soma", 1, 2, 1)
+	add("t4", "hermes", 0, 2, 4)
+	h := compare(results)
+	if h == nil || h.A != "soma" || h.B != "hermes" || h.Tasks != 4 || h.AWins != 2 || h.BWins != 1 || h.Ties != 1 {
+		t.Fatalf("head to head = %+v", h)
+	}
+	// diffs: +0.5, -1, 0, +0.5 -> mean 0
+	if math.Abs(h.MeanDiff) > 1e-9 || h.DiffCILow > 0 || h.DiffCIHigh < 0 {
+		t.Fatalf("mean diff %.3f (%.3f..%.3f)", h.MeanDiff, h.DiffCILow, h.DiffCIHigh)
+	}
+	if math.Abs(h.MedianCostRatio-0.25) > 1e-9 || math.Abs(h.CostPerPass[0]-8.0/5) > 1e-9 || math.Abs(h.CostPerPass[1]-32.0/5) > 1e-9 {
+		t.Fatalf("cost figures %+v", h)
+	}
+	if p := signTest(2, 1); math.Abs(p-1) > 1e-9 {
+		t.Fatalf("signTest(2,1) = %v, want 1", p)
+	}
+	if p := signTest(9, 1); math.Abs(p-22.0/1024) > 1e-9 {
+		t.Fatalf("signTest(9,1) = %v, want %v", p, 22.0/1024)
+	}
+	if compare(results[:2]) != nil {
+		t.Fatal("one contestant is not a comparison")
+	}
+}

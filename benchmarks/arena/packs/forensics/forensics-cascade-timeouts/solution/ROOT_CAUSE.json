@@ -1,0 +1,1 @@
+{"root_cause_service": "inventory", "config_file": "config/prod.json", "config_key": "inventory.reconcile_interval_s", "change_logged_at": "2024-05-02T13:10:00.000Z", "failed_requests": 720}

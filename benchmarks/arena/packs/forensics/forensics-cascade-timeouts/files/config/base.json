@@ -1,0 +1,6 @@
+{
+  "gateway": {"upstream_timeout_ms": 5000, "max_conns": 400, "route": {"checkout": "orders", "stock": "inventory"}},
+  "orders": {"payments_timeout_ms": 1500, "payments_attempts": 2, "retry_backoff_ms": 50, "db": {"pool": 20}},
+  "payments": {"pool_size": 8, "ledger_lock_timeout_ms": 10000, "retry_declined": false},
+  "inventory": {"reconcile_interval_s": 21600, "reconcile_batch": 5000, "cache_ttl_s": 60, "db": {"pool": 10}}
+}

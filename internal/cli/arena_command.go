@@ -143,6 +143,7 @@ func newArenaCmd() *cobra.Command {
 					break
 				}
 			}
+			rep.Analyze()
 			if packTasks > 0 {
 				rep.Notes = append(rep.Notes, fmt.Sprintf("%d task(s) come from task packs: plain-file tasks whose grader was checked beforehand to reject the starting workspace and accept a held-out reference solution (`soma arena validate`). Tasks named ex-* are Exercism practice exercises (MIT licence): the exercise's instructions and stub, graded with the exercise's own test suite, which contestants are given a copy of; the grader restores the original tests before running them.", packTasks))
 			}
