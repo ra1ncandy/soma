@@ -76,15 +76,26 @@ func TestAnthropicProviderEffortThinkingAndFallback(t *testing.T) {
 		t.Fatalf("default effort sent = %v, want [low]", efforts)
 	}
 
+	// A model soma does not know to lack the setting: one rejected call, then remembered.
 	reject, efforts = true, nil
 	p2 := NewAnthropicProvider(srv.URL, "k")
 	for i := 0; i < 2; i++ {
-		if _, err := p2.Generate(context.Background(), GenerateRequest{ModelID: "claude-haiku-4-5", Frame: anthropicTestFrame()}); err != nil {
+		if _, err := p2.Generate(context.Background(), GenerateRequest{ModelID: "some-gateway-model", Frame: anthropicTestFrame()}); err != nil {
 			t.Fatalf("call %d: %v", i+1, err)
 		}
 	}
 	if len(efforts) != 3 || efforts[0] != "low" || efforts[1] != nil || efforts[2] != nil {
 		t.Fatalf("want [low, none, none] (retried without, then remembered), got %v", efforts)
+	}
+
+	// A model known to reject it is never sent it, so no call is wasted finding out.
+	efforts = nil
+	p3 := NewAnthropicProvider(srv.URL, "k")
+	if _, err := p3.Generate(context.Background(), GenerateRequest{ModelID: "claude-haiku-4-5", Frame: anthropicTestFrame()}); err != nil {
+		t.Fatal(err)
+	}
+	if len(efforts) != 1 || efforts[0] != nil {
+		t.Fatalf("claude-haiku-4-5 must get one call without effort, got %v", efforts)
 	}
 }
 

@@ -120,7 +120,7 @@ func newArenaCmd() *cobra.Command {
 					"soma runs `soma ask` (OS-sandboxed shell without network, isolated workspace applied to the project on completion). Hermes runs `hermes -z` one-shot with --yolo (its hardline blocklist still applies) on its default local terminal backend. " + hermesContainmentNote(hermesUncontained),
 					"Hermes' turn limit (agent.max_turns) and soma's --max-turns are both set to the task's call budget.",
 					"Each Hermes attempt gets a fresh HERMES_HOME (no memory or history from other attempts). Before the clock starts, Hermes answers one trivial prompt served locally by the proxy, so its first-run setup and gateway start-up are neither timed nor billed. soma has no such setup; its start-up is inside its timed run.",
-					hermesEffortNote(hermesEffort),
+					effortNote(hermesEffort, somaEnv, proxy.AnthropicUpstream()),
 					memoryNote,
 					fmt.Sprintf("Prices used for the spend cap (USD per 1M tokens): input %.4g, cached input %.4g, output %.4g.", priceIn, priceCached, priceOut),
 				},
@@ -249,11 +249,33 @@ func hermesContainmentNote(uncontained bool) string {
 	return "Hermes ran in a mount namespace: it sees the host's programs read-only and has network access, but the operator's home directory is hidden and it can write only to the task workspace, its own state directory and a private /tmp."
 }
 
-func hermesEffortNote(effort string) string {
-	if strings.TrimSpace(effort) == "" {
-		return "Reasoning effort: each contestant uses its own default (soma: " + dag.DefaultReasoningEffort + "; Hermes: its built-in default)."
+// effortNote states the reasoning effort each contestant really ran with: soma's default or its
+// --soma-env override, what that becomes on the Anthropic API (which has no level below "low"),
+// and Hermes' setting.
+func effortNote(hermesEffort string, somaEnv []string, anthropic bool) string {
+	soma, overridden := dag.DefaultReasoningEffort, false
+	for _, kv := range somaEnv {
+		if k, v, ok := strings.Cut(kv, "="); ok && strings.EqualFold(strings.TrimSpace(k), "SOMA_REASONING_EFFORT") && strings.TrimSpace(v) != "" {
+			soma, overridden = strings.ToLower(strings.TrimSpace(v)), true
+		}
 	}
-	return "Reasoning effort: soma uses its default (" + dag.DefaultReasoningEffort + "); Hermes was set to " + strings.TrimSpace(effort) + " with --hermes-reasoning-effort."
+	somaPart := "soma: its default, " + soma
+	if overridden {
+		somaPart = "soma: " + soma + " (set with --soma-env)"
+	}
+	if anthropic {
+		switch level := dag.AnthropicEffortLevel(soma); {
+		case level == "":
+			somaPart += ", which sends no effort setting, leaving the model's own default"
+		case level != soma:
+			somaPart += ", sent to the Anthropic API as " + level + " (its lowest level)"
+		}
+	}
+	hermesPart := "Hermes: its built-in default"
+	if e := strings.TrimSpace(hermesEffort); e != "" {
+		hermesPart = "Hermes: " + e + " (set with --hermes-reasoning-effort)"
+	}
+	return "Reasoning effort: " + somaPart + "; " + hermesPart + "."
 }
 
 func keepDir(keep bool, outDir string) string {
