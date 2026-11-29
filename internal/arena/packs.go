@@ -163,6 +163,48 @@ func copyTree(src, dst string) error {
 	return nil
 }
 
+// Regrade runs the graders again over the kept workspaces of a finished run (attemptsDir is the
+// run's attempts directory, written with --keep) and updates the report in place. It is for
+// correcting a grader after the fact without paying for the attempts again. It returns one line
+// per verdict that changed.
+func (r *Report) Regrade(ctx context.Context, tasks []Task, attemptsDir string) ([]string, error) {
+	byID := map[string]Task{}
+	for _, t := range tasks {
+		byID[t.ID] = t
+	}
+	var changed []string
+	for i := range r.Results {
+		res := &r.Results[i]
+		t, ok := byID[res.Task]
+		if !ok {
+			return nil, fmt.Errorf("task %q is not among the given tasks", res.Task)
+		}
+		ws := filepath.Join(attemptsDir, res.Task, fmt.Sprintf("%s-%d", res.Contestant, res.Repeat), "workspace")
+		if _, err := os.Stat(ws); err != nil {
+			return nil, fmt.Errorf("no kept workspace for %s/%s #%d: %w", res.Contestant, res.Task, res.Repeat, err)
+		}
+		pass, out := grade(ctx, t, ws)
+		if pass != res.Passed {
+			changed = append(changed, fmt.Sprintf("%s/%s #%d: %v -> %v", res.Contestant, res.Task, res.Repeat, res.Passed, pass))
+		}
+		res.Passed, res.GraderOut = pass, out
+		if res.Category == "" {
+			res.Category = t.Category
+		}
+	}
+	versions := map[string]string{}
+	for _, s := range r.Summaries {
+		versions[s.Contestant] = s.Version
+	}
+	r.Summaries = Summarize(r.Results, versions)
+	r.Analyze()
+	return changed, nil
+}
+
+// harnessStateDirs are top-level workspace directories a contestant's harness creates for itself.
+// They are not part of a task's result and pack graders never see them.
+var harnessStateDirs = []string{".soma", ".hermes"}
+
 // gradePack runs a pack's grader on a workspace. The grader runs from its own pack directory's
 // copy on disk, outside the workspace, with a private bytecode cache and a private temp dir as
 // its working directory.
@@ -172,6 +214,18 @@ func gradePack(ctx context.Context, grader, ws string) (bool, string) {
 		return false, err.Error()
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
+	// The grader sees a copy of the workspace without the harnesses' own state directories.
+	// soma keeps its working copy of the project under .soma/, so a grader that scans the whole
+	// tree (for a leaked secret, a forbidden call) would otherwise judge soma's bookkeeping
+	// instead of its result.
+	clean := filepath.Join(scratch, "ws")
+	if err := copyTree(ws, clean); err != nil {
+		return false, err.Error()
+	}
+	for _, state := range harnessStateDirs {
+		_ = os.RemoveAll(filepath.Join(clean, state))
+	}
+	ws = clean
 	gctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(gctx, "python3", grader, ws)

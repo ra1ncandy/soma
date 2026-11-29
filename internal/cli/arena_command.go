@@ -243,6 +243,58 @@ func newArenaCmd() *cobra.Command {
 	validate.Flags().StringArrayVar(&validatePacks, "packs", nil, "Task pack directory (repeatable)")
 	validate.Flags().StringVar(&validateIDs, "tasks", "", "Comma-separated task ids (default: every task in the packs)")
 	root.AddCommand(validate)
+
+	var regradePacks []string
+	var regradeOut, regradeOSWorld string
+	regrade := &cobra.Command{
+		Use:   "regrade",
+		Short: "Run the graders again over a finished run's kept workspaces (--keep) and rewrite its report",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			path := filepath.Join(regradeOut, "arena-report.json")
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			var rep arena.Report
+			if err := json.Unmarshal(raw, &rep); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			tasks, err := selectArenaTasks(taskSelection{IDs: strings.Join(rep.Tasks, ","), OSWorldDir: regradeOSWorld, Packs: regradePacks})
+			if err != nil {
+				return err
+			}
+			changed, err := rep.Regrade(cmd.Context(), tasks, filepath.Join(regradeOut, "attempts"))
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			for _, c := range changed {
+				fmt.Fprintln(out, c)
+			}
+			fmt.Fprintf(out, "%d attempt(s) re-graded, %d verdict(s) changed\n", len(rep.Results), len(changed))
+			if len(changed) == 0 {
+				return nil
+			}
+			// The first report is kept beside the corrected one.
+			if _, err := os.Stat(filepath.Join(regradeOut, "arena-report.before-regrade.json")); errors.Is(err, os.ErrNotExist) {
+				if err := os.WriteFile(filepath.Join(regradeOut, "arena-report.before-regrade.json"), raw, 0o644); err != nil {
+					return err
+				}
+			}
+			rep.Notes = append(rep.Notes, fmt.Sprintf("Re-graded on %s from the kept workspaces with corrected graders; no attempt was run again. Verdicts that changed: %s. The report as first written is in arena-report.before-regrade.json.",
+				time.Now().UTC().Format("2006-01-02"), strings.Join(changed, "; ")))
+			fresh, _ := json.MarshalIndent(rep, "", "  ")
+			if err := os.WriteFile(path, fresh, 0o644); err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(regradeOut, "arena-report.md"), []byte(rep.Markdown()), 0o644)
+		},
+	}
+	regrade.Flags().StringVar(&regradeOut, "out", "", "Output directory of the run to re-grade")
+	regrade.Flags().StringArrayVar(&regradePacks, "packs", nil, "Task pack directory (repeatable)")
+	regrade.Flags().StringVar(&regradeOSWorld, "osworld-dir", "", "Prepared OSWorld directory (default ~/.local/share/soma-arena/osworld)")
+	_ = regrade.MarkFlagRequired("out")
+	root.AddCommand(regrade)
 	return root
 }
 
