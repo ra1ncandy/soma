@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,15 +14,10 @@
     <aside class="sidebar" id="sidebar" aria-label="Navigation">
       <div class="sidebar-top">
         <button class="brand-btn" id="brandHomeBtn" type="button" title="soma Home">
-          <svg class="sparkle-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="url(#somaSparkle)"/>
-            <defs>
-              <linearGradient id="somaSparkle" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#4285f4"/>
-                <stop offset="50%" stop-color="#a855f7"/>
-                <stop offset="100%" stop-color="#38bdf8"/>
-              </linearGradient>
-            </defs>
+          <svg class="sparkle-icon sprout-logo" viewBox="0 0 34 34" aria-hidden="true">
+            <path class="sprout-stem" d="M17 30V14"/>
+            <path class="sprout-leaf-a" d="M17 18c-8 0-11-5-11-11 7 0 11 4 11 11z"/>
+            <path class="sprout-leaf-b" d="M17 15c0-7 4-11 11-11 0 7-4 11-11 11z"/>
           </svg>
           <span class="brand-name">soma</span>
         </button>
@@ -65,7 +60,7 @@
             <rect x="2" y="3" width="20" height="14" rx="2"/>
             <path d="M8 21h8M12 17v4"/>
           </svg>
-          <span class="nav-label">Virtual Desktop</span>
+          <span class="nav-label">Desktop</span>
           <span class="status-dot nav-dot" id="desktopNavDot"></span>
         </button>
         <button class="nav-item" data-view="connectors" type="button" title="Connectors &amp; Bridges">
@@ -91,7 +86,7 @@
         </button>
       </nav>
 
-      <div class="sidebar-section-label">Recent Tasks</div>
+      <div class="sidebar-section-label">Your garden</div>
       <div class="task-list" id="taskList" role="list"></div>
 
       <div class="sidebar-footer">
@@ -100,8 +95,13 @@
           <span class="nav-label" id="sandboxFooter">Connecting…</span>
         </div>
         <div class="footer-actions">
-          <button class="icon-btn hidden" id="logoutBtn" type="button" title="Sign out" aria-label="Sign out">⎋</button>
-          <button class="icon-btn" id="themeBtn" type="button" title="Toggle Light/Dark theme" aria-label="Toggle Light/Dark theme">◐</button>
+          <button class="icon-btn hidden" id="logoutBtn" type="button" title="Sign out" aria-label="Sign out">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          </button>
+          <button class="icon-btn" id="themeBtn" type="button" title="Switch between day and night" aria-label="Switch between day and night">
+            <svg class="theme-ico-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            <svg class="theme-ico-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          </button>
         </div>
       </div>
     </aside>
@@ -115,7 +115,12 @@
             <line x1="4" y1="16" x2="20" y2="16"/>
           </svg>
         </button>
-        <button class="mobile-model-pill" id="mobileModelPill" type="button" title="Choose model and execution profile">
+        <button class="mobile-model-pill" id="mobileModelPill" type="button" title="Choose model">
+          <svg class="sprout-logo sprout-logo-sm" viewBox="0 0 34 34" aria-hidden="true">
+            <path class="sprout-stem" d="M17 30V14"/>
+            <path class="sprout-leaf-a" d="M17 18c-8 0-11-5-11-11 7 0 11 4 11 11z"/>
+            <path class="sprout-leaf-b" d="M17 15c0-7 4-11 11-11 0 7-4 11-11 11z"/>
+          </svg>
           <span id="mobileModelLabel">soma</span>
           <span class="muted">▾</span>
         </button>
@@ -140,16 +145,19 @@
         <header class="topbar hidden" id="taskTopbar">
           <div class="topbar-left">
             <h1 class="task-title" id="taskTitle">Task</h1>
-            <button class="icon-btn icon-btn-sm" id="renameTaskBtn" type="button" title="Rename task" aria-label="Rename task">✎</button>
+            <button class="icon-btn icon-btn-sm" id="renameTaskBtn" type="button" title="Rename task" aria-label="Rename task">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+            </button>
             <span class="pill hidden" id="taskStatusPill"></span>
+            <span class="leaf-row hidden" id="taskLeafRow" aria-hidden="true"></span>
             <select class="select-input select-compact hidden" id="branchSelect" aria-label="Select branch version"></select>
           </div>
           <div class="topbar-actions" id="taskActions">
             <button class="btn-danger hidden" id="stopBtn" type="button" title="Stop running task">Stop</button>
             <button class="btn-primary hidden" id="resumeBtn" type="button" title="Resume paused or stopped task">Resume</button>
-            <button class="btn-secondary hidden" id="detailsBtn" type="button" title="Show token cache &amp; workspace details">Details ▾</button>
-            <button class="btn-secondary hidden" id="forkBtn" type="button" title="Create an isolated branch from the latest step">Branch</button>
-            <button class="btn-secondary hidden" id="verifyBtn" type="button" title="Cryptographically verify every recorded step hash">Audit Replay</button>
+            <button class="btn-secondary hidden" id="detailsBtn" type="button" title="Show usage and workspace details">Details</button>
+            <button class="btn-secondary hidden" id="forkBtn" type="button" title="Try a different approach from the latest step">Try another way</button>
+            <button class="btn-secondary hidden" id="verifyBtn" type="button" title="Check that the step history hasn't been changed">Check history</button>
             <button class="btn-secondary" id="splitDesktopBtn" type="button" title="Toggle Live Virtual Desktop split view">
               <span class="status-dot" id="splitDesktopDot"></span>
               <span>Desktop</span>
@@ -165,30 +173,32 @@
           <div class="tasks-stage empty-mode" id="tasksStage">
             <button class="floating-desktop-pill" id="floatingDesktopBtn" type="button" title="Toggle Virtual Desktop split view">
               <span class="status-dot" id="floatingDesktopDot"></span>
-              <span>Virtual Desktop</span>
+              <span>Desktop</span>
             </button>
 
             <div class="hero-empty" id="heroEmpty">
-              <div class="hero-sparkle mobile-only" aria-hidden="true">
-                <svg viewBox="0 0 36 36" width="38" height="38">
-                  <path d="M18 3L21.6 14.4L33 18L21.6 21.6L18 33L14.4 21.6L3 18L14.4 14.4L18 3Z" fill="url(#heroSparkleGrad)"/>
-                  <defs>
-                    <linearGradient id="heroSparkleGrad" x1="3" y1="3" x2="33" y2="33" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="#4285f4"/>
-                      <stop offset="50%" stop-color="#a855f7"/>
-                      <stop offset="100%" stop-color="#38bdf8"/>
-                    </linearGradient>
-                  </defs>
+              <div class="hero-sparkle hero-plant" aria-hidden="true">
+                <svg viewBox="0 0 170 200" width="132" height="156">
+                  <circle class="hp-sun" cx="136" cy="30" r="15"/>
+                  <path class="hp-stem" d="M85 150V70"/>
+                  <path class="hp-leaf-a" d="M85 128c-24 0-34-12-34-28 20 0 34 10 34 28z"/>
+                  <path class="hp-leaf-b" d="M85 108c0-20 12-30 32-30 0 18-12 30-32 30z"/>
+                  <ellipse class="hp-bud" cx="85" cy="66" rx="8" ry="11"/>
+                  <path class="hp-pot" d="M44 150h82l-10 46H54z"/>
+                  <rect class="hp-rim" x="38" y="142" width="94" height="16" rx="8"/>
+                  <circle class="hp-face" cx="72" cy="174" r="3"/>
+                  <circle class="hp-face" cx="98" cy="174" r="3"/>
+                  <path class="hp-smile" d="M80 182c3 3 7 3 10 0"/>
                 </svg>
               </div>
-              <h2 class="hero-title">Where should we start?</h2>
-              <p class="hero-sub" id="heroSubtitle">Run coding, research, or browser tasks safely inside an isolated sandbox.</p>
+              <h2 class="hero-title">What should we grow today?</h2>
+              <p class="hero-sub" id="heroSubtitle">Give soma a task. It works in a safe, separate space and checks with you before anything important.</p>
               <div class="hero-setup-callout hidden" id="heroSetupCallout"></div>
               <div class="starter-chips" id="starterChips">
-                <button class="starter-chip" type="button" data-prompt="Explore this workspace and summarize how it is structured.">Summarize this project</button>
-                <button class="starter-chip" type="button" data-prompt="Run the test suite, diagnose any failures, and propose a fix.">Run &amp; fix tests</button>
-                <button class="starter-chip" type="button" data-prompt="Audit recent changes for bugs, edge cases, or security issues.">Review code &amp; security</button>
-                <button class="starter-chip" type="button" data-prompt="Build a clean prototype feature in an isolated workspace so I can review the diff.">Prototype a feature</button>
+                <button class="starter-chip" type="button" data-prompt="Explore this workspace and summarize how it is structured.">Explain this project</button>
+                <button class="starter-chip" type="button" data-prompt="Run the test suite, diagnose any failures, and propose a fix.">Fix failing tests</button>
+                <button class="starter-chip" type="button" data-prompt="Audit recent changes for bugs, edge cases, or security issues.">Check my recent changes</button>
+                <button class="starter-chip" type="button" data-prompt="Build a clean prototype feature in an isolated workspace so I can review the diff.">Try out a new feature</button>
               </div>
             </div>
 
@@ -199,13 +209,13 @@
             <footer class="composer-wrap" id="composerWrap">
               <div class="composer-shell">
                 <div class="composer-popover hidden" id="composerToolsMenu">
-                  <div class="popover-section-label">Tools &amp; Workspace</div>
+                  <div class="popover-section-label">Tools</div>
                   <button class="popover-item" id="quickDesktopToggle" type="button">
-                    <span>Virtual Desktop</span>
+                    <span>Desktop</span>
                     <span class="muted" id="quickDesktopState">Stopped</span>
                   </button>
                   <button class="popover-item" id="quickOpenConnectors" type="button">
-                    <span>Connectors &amp; Bridges</span>
+                    <span>Connectors</span>
                     <span class="muted" id="quickConnectorsCount">0 active</span>
                   </button>
                   <button class="popover-item" id="quickOpenHarness" type="button">
@@ -215,14 +225,14 @@
                 </div>
 
                 <div class="composer-popover composer-popover-right hidden" id="composerModeMenu">
-                  <div class="popover-section-label">Execution Depth</div>
+                  <div class="popover-section-label">How hard should soma think?</div>
                   <button class="popover-item" data-profile="worker" type="button">
-                    <span>Worker</span>
-                    <span class="muted">Fast, scoped</span>
+                    <span>Quick</span>
+                    <span class="muted">Fast, small tasks</span>
                   </button>
                   <button class="popover-item" data-profile="frontier" type="button">
-                    <span>Frontier</span>
-                    <span class="muted">Deep reasoning</span>
+                    <span>Thorough</span>
+                    <span class="muted">Harder problems</span>
                   </button>
                 </div>
 
@@ -236,13 +246,13 @@
                     id="goalInput"
                     class="composer-input"
                     rows="1"
-                    placeholder="Ask soma to build, debug, or browse… (Shift+Enter for new line)"
+                    placeholder="What should soma do?"
                     aria-label="Task goal"
                   ></textarea>
-                  <select class="mode-pill model-select-pill" id="composerAccountSel" title="Choose AI model (or Auto by role)" aria-label="Select model profile"></select>
-                  <button class="mode-pill" id="composerModeBtn" type="button" title="Choose execution depth">
+                  <select class="mode-pill model-select-pill" id="composerAccountSel" title="Choose AI model" aria-label="Choose AI model"></select>
+                  <button class="mode-pill" id="composerModeBtn" type="button" title="How hard should soma think?">
                     <span class="mode-dot"></span>
-                    <span id="composerModeLabel">Worker</span>
+                    <span id="composerModeLabel">Quick</span>
                     <span class="muted">▾</span>
                   </button>
                   <button class="send-pill-btn" id="startBtn" type="submit" title="Send (Enter)" aria-label="Send">
@@ -261,22 +271,22 @@
             <div class="desktop-split-head">
               <div class="connector-title-row">
                 <span class="status-dot" id="splitPaneDot"></span>
-                <span class="connector-name">Agent Virtual Desktop</span>
+                <span class="connector-name">soma's desktop</span>
               </div>
               <div class="connector-actions">
-                <button class="btn-secondary btn-sm hidden" id="splitTakeOverBtn" type="button" title="Take over mouse &amp; keyboard control">Take Over</button>
-                <button class="btn-secondary btn-sm" id="splitExpandDesktopBtn" type="button" title="Open full view">Full View</button>
-                <button class="icon-btn" id="splitCloseBtn" type="button" title="Close split view">✕</button>
+                <button class="btn-secondary btn-sm hidden" id="splitTakeOverBtn" type="button" title="Use the mouse and keyboard yourself">Take control</button>
+                <button class="btn-secondary btn-sm" id="splitExpandDesktopBtn" type="button" title="Open full view">Full view</button>
+                <button class="icon-btn" id="splitCloseBtn" type="button" title="Close" aria-label="Close desktop panel">✕</button>
               </div>
             </div>
             <div class="desktop-split-body">
               <div class="desktop-placeholder compact hidden" id="splitPlaceholder">
-                <p>Virtual Desktop is stopped.</p>
-                <button class="btn-primary btn-sm" id="splitLaunchCta" type="button">Launch Desktop</button>
+                <p>The desktop is off.</p>
+                <button class="btn-primary btn-sm" id="splitLaunchCta" type="button">Turn on</button>
               </div>
-              <iframe id="splitDesktopFrame" class="desktop-frame hidden" title="Live Agent Virtual Desktop"></iframe>
-              <div class="desktop-shield hidden" id="splitDesktopShield" title="View-only mode — click Take Over to control">
-                <span class="desktop-shield-pill">View-Only (Agent Control)</span>
+              <iframe id="splitDesktopFrame" class="desktop-frame hidden" title="soma's live desktop"></iframe>
+              <div class="desktop-shield hidden" id="splitDesktopShield" title="Watching only — click Take control to use it">
+                <span class="desktop-shield-pill">Watching soma work</span>
               </div>
             </div>
           </aside>
@@ -287,9 +297,9 @@
       <section class="view hidden" id="viewDesktop">
         <header class="topbar">
           <div class="topbar-left">
-            <h1 class="task-title">Agent Virtual Desktop</h1>
-            <span class="pill" id="desktopStatusPill">Stopped</span>
-            <span class="pill hidden" id="desktopControlPill">View-Only (Agent Control)</span>
+            <h1 class="task-title">Desktop</h1>
+            <span class="pill" id="desktopStatusPill">Off</span>
+            <span class="pill hidden" id="desktopControlPill">Watching soma work</span>
           </div>
           <div class="topbar-actions">
             <select class="select-input" id="desktopResSelect" aria-label="Resolution">
@@ -298,21 +308,23 @@
               <option value="1024x768">1024×768</option>
             </select>
             <select class="select-input" id="desktopNetSelect" aria-label="Network mode">
-              <option value="bridge">Internet Access (Bridge)</option>
-              <option value="none">Offline / Airgapped</option>
+              <option value="bridge">Internet on</option>
+              <option value="none">Internet off</option>
             </select>
-            <button class="btn-secondary hidden" id="desktopTakeOverBtn" type="button">Take Over</button>
-            <button class="btn-primary" id="desktopStartBtn" type="button">Launch Desktop</button>
-            <button class="btn-danger hidden" id="desktopStopBtn" type="button">Stop Desktop</button>
-            <a class="btn-secondary hidden" id="desktopPopoutLink" href="#" target="_blank" rel="noopener">Pop Out ↗</a>
+            <button class="btn-secondary hidden" id="desktopTakeOverBtn" type="button">Take control</button>
+            <button class="btn-primary" id="desktopStartBtn" type="button">Turn on</button>
+            <button class="btn-danger hidden" id="desktopStopBtn" type="button">Turn off</button>
+            <a class="btn-secondary hidden" id="desktopPopoutLink" href="#" target="_blank" rel="noopener">Open in new tab ↗</a>
           </div>
         </header>
 
         <div class="desktop-stage" id="desktopStage">
           <div class="desktop-placeholder" id="desktopPlaceholder">
-            <div class="desktop-placeholder-icon">🖥️</div>
-            <h2>Isolated Agent Virtual Desktop</h2>
-            <p>Spin up a sandboxed Ubuntu XFCE desktop with Chromium and Playwright. Once running, soma automatically connects desktop control tools so it can see and interact with the screen.</p>
+            <div class="desktop-placeholder-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 56" width="64" height="56"><rect class="dp-screen" x="4" y="4" width="56" height="36" rx="8"/><path class="dp-stand" d="M24 52h16M32 40v12"/><path class="dp-leaf" d="M32 30c-7 0-10-4-10-10 6 0 10 4 10 10zM32 27c0-6 3-10 9-10 0 6-3 10-9 10z"/></svg>
+            </div>
+            <h2>soma's own desktop</h2>
+            <p>A safe, separate computer screen with a web browser. When it's on, soma can see it and click around for you, and you can watch or take control.</p>
             <div class="desktop-meta-row" id="desktopMetaRow"></div>
           </div>
           <iframe
@@ -321,8 +333,8 @@
             title="Agent Virtual Desktop (noVNC)"
             allow="clipboard-read; clipboard-write"
           ></iframe>
-          <div class="desktop-shield hidden" id="desktopShield" title="View-only mode — click Take Over to control">
-            <span class="desktop-shield-pill">View-Only · Click Take Over to control</span>
+          <div class="desktop-shield hidden" id="desktopShield" title="Watching only — click Take control to use it">
+            <span class="desktop-shield-pill">Watching soma work · click Take control to use it</span>
           </div>
         </div>
       </section>
@@ -333,16 +345,16 @@
           <div class="topbar-left">
             <h1 class="task-title">Connectors</h1>
             <div class="subtabs" role="tablist">
-              <button class="subtab active" data-conn-tab="installed" type="button">Installed MCPs</button>
-              <button class="subtab" data-conn-tab="presets" type="button">Browse Catalog</button>
-              <button class="subtab" data-conn-tab="bridges" type="button">Channel Bridges</button>
+              <button class="subtab active" data-conn-tab="installed" type="button">Installed</button>
+              <button class="subtab" data-conn-tab="presets" type="button">Add more</button>
+              <button class="subtab" data-conn-tab="bridges" type="button">Chat apps</button>
             </div>
           </div>
           <div class="topbar-actions">
             <input id="connectorSearch" class="search-input" type="search" placeholder="Search connectors…" aria-label="Search connectors">
             <div class="topbar-actions" id="mcpHeaderActions">
-              <button class="btn-secondary" id="importMcpBtn" type="button">Import Config</button>
-              <button class="btn-primary" id="addCustomMcpBtn" type="button">+ Custom MCP</button>
+              <button class="btn-secondary" id="importMcpBtn" type="button">Import</button>
+              <button class="btn-primary" id="addCustomMcpBtn" type="button">+ Add your own</button>
             </div>
           </div>
         </header>
@@ -358,9 +370,9 @@
           <div class="topbar-left">
             <h1 class="task-title">Settings</h1>
             <div class="subtabs" role="tablist">
-              <button class="subtab active" data-harness-tab="provider" type="button">Models &amp; Providers</button>
-              <button class="subtab" data-harness-tab="sandbox" type="button">Sandbox &amp; Embeddings</button>
-              <button class="subtab" data-harness-tab="remote" type="button">Remote Access</button>
+              <button class="subtab active" data-harness-tab="provider" type="button">AI models</button>
+              <button class="subtab" data-harness-tab="sandbox" type="button">Safety</button>
+              <button class="subtab" data-harness-tab="remote" type="button">Remote access</button>
               <button class="subtab" data-harness-tab="triggers" type="button">Automations</button>
             </div>
           </div>
@@ -377,8 +389,8 @@
           <div class="topbar-left">
             <h1 class="task-title">Approvals</h1>
             <div class="subtabs" role="tablist">
-              <button class="subtab active" data-app-tab="pending" type="button">Pending</button>
-              <button class="subtab" data-app-tab="resolved" type="button">Resolved</button>
+              <button class="subtab active" data-app-tab="pending" type="button">Waiting</button>
+              <button class="subtab" data-app-tab="resolved" type="button">Answered</button>
               <button class="subtab" data-app-tab="all" type="button">All</button>
             </div>
           </div>
@@ -399,11 +411,11 @@
               id="memorySearch"
               class="search-input"
               type="search"
-              placeholder="Filter rules and skills…"
-              aria-label="Filter rules and skills"
+              placeholder="Search memories and skills…"
+              aria-label="Search memories and skills"
             >
-            <button class="btn-secondary" id="addMemoryBtn" type="button">+ Add Memory</button>
-            <button class="btn-primary" id="newSkillBtn" type="button">+ New Skill</button>
+            <button class="btn-secondary" id="addMemoryBtn" type="button">+ Memory</button>
+            <button class="btn-primary" id="newSkillBtn" type="button">+ Skill</button>
           </div>
         </header>
         <div class="scroll-area">
@@ -411,6 +423,31 @@
         </div>
       </section>
     </main>
+
+    <!-- Mobile bottom tab bar (reuses .nav-item wiring) -->
+    <nav class="mobile-tabbar" aria-label="Main sections">
+      <button class="nav-item tabbar-item active" data-view="tasks" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V11"/><path d="M12 14c-5 0-7-3-7-7 4 0 7 3 7 7zM12 12c0-4 2-7 7-7 0 4-2 7-7 7z"/></svg>
+        <span>Tasks</span>
+      </button>
+      <button class="nav-item tabbar-item" data-view="approvals" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>Approvals</span>
+        <span class="tabbar-badge hidden" id="tabApprovalsBadge">0</span>
+      </button>
+      <button class="nav-item tabbar-item" data-view="desktop" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8M12 17v4"/></svg>
+        <span>Desktop</span>
+      </button>
+      <button class="nav-item tabbar-item" data-view="memory" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7"/></svg>
+        <span>Memory</span>
+      </button>
+      <button class="nav-item tabbar-item" data-view="harness" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
   </div>
 
   <div class="modal-backdrop hidden" id="modalBackdrop">

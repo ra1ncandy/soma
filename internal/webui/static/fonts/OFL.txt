@@ -1,0 +1,10 @@
+quicksand-latin.woff2 — Quicksand (Latin subset, variable weight 300–700)
+
+Copyright 2011 The Quicksand Project Authors
+(https://github.com/andrew-paglinawan/QuicksandFamily)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The full license text is available at https://openfontlicense.org/open-font-license-official-text/
+
+Self-hosted because the dashboard's Content-Security-Policy only allows
+same-origin fonts (default-src 'self').

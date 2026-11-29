@@ -190,13 +190,15 @@
 
   // Theme & Shell controls
   function initTheme() {
-    const saved = localStorage.getItem("soma_theme") || "dark";
-    document.documentElement.setAttribute("data-theme", saved);
+    let saved = null;
+    try { saved = localStorage.getItem("soma_theme"); } catch (_) {}
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.setAttribute("data-theme", saved || (prefersDark ? "dark" : "light"));
     document.getElementById("themeBtn").addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") || "dark";
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
       const next = cur === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem("soma_theme", next);
+      try { localStorage.setItem("soma_theme", next); } catch (_) {}
     });
   }
 
@@ -431,9 +433,11 @@
     const netOn = Boolean(har?.provider?.allow_sandbox_network);
     const autoHigh = har?.provider?.autonomy_mode === "autonomous";
     const sbxLabel = st.sandbox_ready
-      ? `Sandbox: ${st.sandbox_name}${netOn ? " (Net ON)" : ""}${autoHigh ? " · Auto" : ""}`
-      : "No OS sandbox";
-    document.getElementById("sandboxFooter").textContent = `${activeModel} · ${tunOn ? "Tunnel ON" : sbxLabel}`;
+      ? `Safe mode on${netOn ? " · internet on" : ""}${autoHigh ? " · auto-approve" : ""}`
+      : "Safe mode unavailable";
+    const footerEl = document.getElementById("sandboxFooter");
+    footerEl.textContent = `${activeModel} · ${tunOn ? "Remote access on" : sbxLabel}`;
+    footerEl.title = st.sandbox_ready ? `Sandbox: ${st.sandbox_name}` : "No OS sandbox found";
 
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) {
@@ -473,27 +477,30 @@
     const sendIcon = document.getElementById("sendBtnIcon");
     if (goalInput) {
       if (st.provider_mode === "read-only") {
-        goalInput.placeholder = "Add an AI model in Settings to start…";
+        goalInput.placeholder = "Add an AI model in Settings to get started…";
       } else if (isRunning) {
-        goalInput.placeholder = "Working… click ■ to stop";
+        goalInput.placeholder = "soma is working… press ■ to stop";
       } else if (appState.selectedRunId) {
         goalInput.placeholder = "Reply or follow up…";
       } else {
-        goalInput.placeholder = "Ask soma to build, debug, or browse…";
+        goalInput.placeholder = "What should soma do?";
       }
     }
 
-    document.getElementById("mobileModelLabel").textContent = `${activeModel} · ${appState.profile === "frontier" ? "Frontier" : "Worker"}`;
+    document.getElementById("mobileModelLabel").textContent = `${activeModel} · ${appState.profile === "frontier" ? "Thorough" : "Quick"}`;
     document.getElementById("composerModeLabel").textContent =
-      appState.profile === "frontier" ? "Frontier" : "Worker";
+      appState.profile === "frontier" ? "Thorough" : "Quick";
 
     // Approvals badge
-    const badge = document.getElementById("approvalsBadge");
-    if (st.pending_approvals > 0) {
-      badge.textContent = String(st.pending_approvals);
-      badge.classList.remove("hidden");
-    } else {
-      badge.classList.add("hidden");
+    for (const id of ["approvalsBadge", "tabApprovalsBadge"]) {
+      const badge = document.getElementById(id);
+      if (!badge) continue;
+      if (st.pending_approvals > 0) {
+        badge.textContent = String(st.pending_approvals);
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
     }
 
     // Desktop status indicators
@@ -502,7 +509,7 @@
     document.getElementById("mobileDesktopDot").className = "status-dot mobile-corner-dot " + (deskRunning ? "ok" : "");
     document.getElementById("floatingDesktopDot").className = "status-dot " + (deskRunning ? "ok" : "");
     document.getElementById("splitDesktopDot").className = "status-dot " + (deskRunning ? "ok" : "");
-    document.getElementById("quickDesktopState").textContent = deskRunning ? "Running" : "Stopped";
+    document.getElementById("quickDesktopState").textContent = deskRunning ? "On" : "Off";
 
     // Connectors count (MCP + active Channel Bridges)
     const activeMcps = (har?.mcp_servers || []).filter((m) => m.enabled).length;
@@ -514,7 +521,7 @@
     // Composer hint & Send/Stop button state
     const hint = document.getElementById("composerHint");
     if (st.provider_mode === "read-only") {
-      hint.textContent = "No AI model configured yet — click Settings → Models & Providers to connect a provider.";
+      hint.textContent = "No AI model yet — open Settings → AI models to add one.";
       hint.classList.remove("hidden");
       sendBtn.disabled = true;
       sendBtn.classList.remove("stop-mode");
@@ -550,7 +557,7 @@
     const list = document.getElementById("taskList");
     list.replaceChildren();
     if (!st.runs || st.runs.length === 0) {
-      list.appendChild(el("div", { className: "muted caption-text", text: "No tasks yet." }));
+      list.appendChild(el("div", { className: "muted caption-text", text: "Nothing planted yet. Start a task to grow your garden." }));
     } else {
       for (const r of st.runs) {
         const isSelected = r.id === appState.selectedRunId;
@@ -560,8 +567,8 @@
           r.status === "failed" ? "err" : "warn";
         const brCount = r.branches?.length || 0;
         const relTime = formatRelativeTime(r.updated_at || r.created_at);
-        const metaParts = [r.status];
-        if (brCount > 1) metaParts.push(`${brCount} versions`);
+        const metaParts = [friendlyStatus(r.status)];
+        if (brCount > 1) metaParts.push(`${brCount} tries`);
         if (relTime) metaParts.push(relTime);
 
         const row = el("div", { className: "task-item-row" + (isSelected ? " active" : "") },
@@ -606,6 +613,36 @@
         list.appendChild(row);
       }
     }
+  }
+
+  // Plain-language labels for run/branch statuses shown in the UI.
+  function friendlyStatus(status) {
+    switch (status) {
+      case "running": return "Growing";
+      case "queued": return "Waiting to start";
+      case "completed": return "Done";
+      case "failed": return "Got stuck";
+      case "paused": return "Paused";
+      case "stopped": return "Stopped";
+      case "awaiting_approval":
+      case "waiting_approval": return "Needs you";
+      default: return status ? status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ") : "";
+    }
+  }
+
+  // One leaf per finished step, a bud for the live step, a wilted leaf if the task got stuck.
+  function renderLeafRow(container, steps, isRunning, status) {
+    const MAX = 14;
+    const list = (steps || []).filter((st) => st.step_type !== "user_message");
+    const leaves = list.map(() => "done");
+    if (status === "failed" && leaves.length) leaves[leaves.length - 1] = "oops";
+    if (isRunning) leaves.push("now");
+    const shown = leaves.slice(-MAX);
+    const nodes = shown.map((k) => el("span", { className: "leaf" + (k === "done" ? "" : " " + k) }));
+    if (leaves.length > MAX) nodes.unshift(el("span", { className: "leaf-more", text: `+${leaves.length - MAX}` }));
+    container.replaceChildren(...nodes);
+    container.classList.toggle("hidden", nodes.length === 0);
+    container.title = `${list.length} step${list.length === 1 ? "" : "s"} done${isRunning ? ", one in progress" : ""}`;
   }
 
   function openRenameTaskModal(run) {
@@ -691,7 +728,7 @@
       ph.classList.add("hidden");
       frame.classList.remove("hidden");
       takeOverBtn.classList.remove("hidden");
-      takeOverBtn.textContent = appState.desktopTakeOver ? "Hand Back Control" : "Take Over";
+      takeOverBtn.textContent = appState.desktopTakeOver ? "Give back control" : "Take control";
       takeOverBtn.className = (appState.desktopTakeOver ? "btn-primary" : "btn-secondary") + " btn-sm";
       shield.classList.toggle("hidden", Boolean(appState.desktopTakeOver));
       const src = desk.proxy_url || desk.novnc_url;
@@ -855,7 +892,7 @@
           el("button", {
             className: "btn-primary",
             type: "button",
-            text: "Apply to Project",
+            text: "Apply",
             onClick: async () => {
               try {
                 await applyBranchToProject(branch);
@@ -910,6 +947,7 @@
       hero.classList.remove("hidden");
       scroll.classList.add("hidden");
       statusPill.classList.add("hidden");
+      document.getElementById("taskLeafRow").classList.add("hidden");
       branchSel.classList.add("hidden");
       [stopBtn, resumeBtn, detailsBtn, forkBtn, verifyBtn].forEach((b) => b.classList.add("hidden"));
       document.getElementById("detailsDrawer").classList.add("hidden");
@@ -946,7 +984,7 @@
 
     titleEl.textContent = run.title || run.goal;
     const activeStatus = branch?.status || run.status;
-    statusPill.textContent = activeStatus;
+    statusPill.textContent = friendlyStatus(activeStatus);
     statusPill.className = "pill " + (
       activeStatus === "completed" ? "ok" :
       activeStatus === "running" ? "running" :
@@ -958,7 +996,7 @@
       branchSel.classList.remove("hidden");
       branchSel.replaceChildren(
         ...branches.map((b) =>
-          el("option", { value: b.id, text: `${b.label || b.id} (${b.status})`, selected: branch && b.id === branch.id })
+          el("option", { value: b.id, text: `${b.label || b.id} (${friendlyStatus(b.status)})`, selected: branch && b.id === branch.id })
         )
       );
     } else {
@@ -968,6 +1006,8 @@
     const isRunning = Boolean(branch && (branch.status === "running" || (branch.status === "queued" && run.status === "running")));
     const isCompleted = Boolean(branch && branch.status === "completed");
     const canResume = Boolean(branch && !isRunning && !isCompleted);
+
+    renderLeafRow(document.getElementById("taskLeafRow"), branch?.steps || [], isRunning, activeStatus);
 
     stopBtn.classList.toggle("hidden", !isRunning);
     resumeBtn.classList.toggle("hidden", !canResume);
@@ -982,19 +1022,19 @@
       changesBar.replaceChildren(
         el("div", { className: "task-banner-title" },
           el("span", { className: "status-dot ok" }),
-          el("span", { text: `${cnt} changed file${cnt === 1 ? "" : "s"}` })
+          el("span", { text: `${cnt} file${cnt === 1 ? "" : "s"} changed · kept separate until you apply ${cnt === 1 ? "it" : "them"}` })
         ),
         el("div", { className: "connector-actions" },
           el("button", {
             className: "btn-secondary btn-sm",
             type: "button",
-            text: "Review Diff",
+            text: "View changes",
             onClick: () => openBranchDiffModal(branch),
           }),
           el("button", {
             className: "btn-primary btn-sm",
             type: "button",
-            text: "Apply to Project",
+            text: "Apply",
             onClick: async () => {
               try {
                 await applyBranchToProject(branch);
@@ -1017,19 +1057,19 @@
       inlineAppBar.replaceChildren(
         el("div", { className: "task-banner-title" },
           el("span", { className: "status-dot warn" }),
-          el("span", { text: `Approval needed: ${firstApp.title}` })
+          el("span", { text: `soma needs your OK: ${firstApp.title}` })
         ),
         el("div", { className: "connector-actions" },
           el("button", {
             className: "btn-secondary btn-sm",
             type: "button",
-            text: "Inspect",
+            text: "See details",
             onClick: () => openApprovalInspectModal(firstApp),
           }),
           el("button", {
             className: "btn-primary btn-sm",
             type: "button",
-            text: "Approve & Resume",
+            text: "Allow",
             onClick: async () => {
               try {
                 const res = await apiPost(`/api/inbox/${encodeURIComponent(firstApp.id)}/approve`, {});
@@ -1138,7 +1178,7 @@
               el("button", {
                 className: "task-row-btn",
                 type: "button",
-                title: `Branch from Step ${st.turn_index}`,
+                title: `Try another way from step ${st.turn_index}`,
                 text: "⑂",
                 onClick: () => forkFromStep(branch.id, st.id, st.turn_index),
               })
@@ -1202,7 +1242,7 @@
 
         if (turnIterating) {
           const activeLabel = branch.active_tool
-            ? `Working · ${branch.active_tool}…`
+            ? `Working on it · ${branch.active_tool}…`
             : "Thinking…";
           const stats = [];
           if (turnSteps.length > 0) stats.push(`${turnSteps.length} step${turnSteps.length === 1 ? "" : "s"}`);
@@ -1245,8 +1285,8 @@
 
         if (workSteps.length > 0 || extraReasoning) {
           const workParts = [];
-          if (totalMs > 0) workParts.push(`Thought for ${(totalMs / 1000).toFixed(1)}s`);
-          else workParts.push("Thought process");
+          if (totalMs >= 1000) workParts.push(`Worked for ${(totalMs / 1000).toFixed(0)}s`);
+          else workParts.push("How soma did it");
           if (workSteps.length > 0) workParts.push(`${workSteps.length} step${workSteps.length === 1 ? "" : "s"}`);
           if (totalTools > 0) workParts.push(`${totalTools} tool${totalTools === 1 ? "" : "s"}`);
 
@@ -1277,7 +1317,7 @@
                   el("button", {
                     className: "task-row-btn",
                     type: "button",
-                    title: `Branch from Step ${replyStep.turn_index}`,
+                    title: `Try another way from step ${replyStep.turn_index}`,
                     text: "⑂",
                     onClick: () => forkFromStep(branch.id, replyStep.id, replyStep.turn_index),
                   })
@@ -1371,13 +1411,13 @@
     const meta = document.getElementById("desktopMetaRow");
 
     if (desk?.running) {
-      pill.textContent = `Running · ${desk.resolution || "1280x800"}`;
+      pill.textContent = "On";
       pill.className = "pill ok";
       controlPill.classList.remove("hidden");
-      controlPill.textContent = appState.desktopTakeOver ? "You Have Control" : "View-Only (Agent Control)";
+      controlPill.textContent = appState.desktopTakeOver ? "You are in control" : "Watching soma work";
       controlPill.className = "pill " + (appState.desktopTakeOver ? "warn" : "");
       takeOverBtn.classList.remove("hidden");
-      takeOverBtn.textContent = appState.desktopTakeOver ? "Hand Back Control" : "Take Over";
+      takeOverBtn.textContent = appState.desktopTakeOver ? "Give back control" : "Take control";
       takeOverBtn.className = appState.desktopTakeOver ? "btn-primary" : "btn-secondary";
       startBtn.classList.add("hidden");
       stopBtn.classList.remove("hidden");
@@ -1386,8 +1426,8 @@
       popout.href = desk.proxy_url || desk.novnc_url;
       resSel.disabled = true;
       netSel.disabled = true;
-      resSel.title = "Stop desktop first to change resolution";
-      netSel.title = "Stop desktop first to change network mode";
+      resSel.title = "Turn the desktop off to change the screen size";
+      netSel.title = "Turn the desktop off to change internet access";
       placeholder.classList.add("hidden");
       frame.classList.remove("hidden");
       shield.classList.toggle("hidden", Boolean(appState.desktopTakeOver));
@@ -1397,7 +1437,7 @@
         frame.src = targetSrc;
       }
     } else {
-      pill.textContent = "Stopped";
+      pill.textContent = "Off";
       pill.className = "pill";
       controlPill.classList.add("hidden");
       takeOverBtn.classList.add("hidden");
@@ -1406,8 +1446,8 @@
       popout.classList.add("hidden");
       resSel.disabled = false;
       netSel.disabled = false;
-      resSel.title = "Screen resolution";
-      netSel.title = "Container network access";
+      resSel.title = "Screen size";
+      netSel.title = "Internet access";
       placeholder.classList.remove("hidden");
       frame.classList.add("hidden");
       shield.classList.add("hidden");
@@ -1444,8 +1484,8 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "Installed MCP Servers" }),
-            el("div", { className: "section-sub", text: "Click Test Connection to verify a server can start and advertise its tools." })
+            el("h2", { className: "section-title", text: "Your connectors" }),
+            el("div", { className: "section-sub", text: "Tools soma can use, like a browser or your files. Use Test to check one works." })
           ),
           el("span", { className: "section-sub", text: `${installed.length} configured` })
         )
@@ -1453,12 +1493,12 @@
       if (installed.length === 0) {
         feed.appendChild(
           el("div", { className: "card" },
-            el("p", { className: "connector-desc", text: "No MCP servers installed yet. Browse one-click presets or add a custom MCP server." }),
+            el("p", { className: "connector-desc", text: "No connectors yet. Add a ready-made one, or add your own." }),
             el("div", { className: "connector-actions" },
               el("button", {
                 className: "btn-primary btn-sm",
                 type: "button",
-                text: "Browse Preset Catalog →",
+                text: "Add a connector →",
                 onClick: () => {
                   appState.connTab = "presets";
                   syncViewDOM();
@@ -1606,8 +1646,8 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "One-Click MCP Catalog" }),
-            el("div", { className: "section-sub", text: "Pre-configured browser, developer, cloud, and productivity MCP connectors." })
+            el("h2", { className: "section-title", text: "Add a connector" }),
+            el("div", { className: "section-sub", text: "Ready-made connectors you can add with one click." })
           ),
           el("span", { className: "section-sub", text: `${presets.length} of ${allPresets.length} connectors` })
         )
@@ -2125,8 +2165,8 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "Configured Channel Bridges" }),
-            el("div", { className: "section-sub", text: "Enabled bridges are supervised directly inside soma web (and shared with `soma bridge start`)." })
+            el("h2", { className: "section-title", text: "Your chat apps" }),
+            el("div", { className: "section-sub", text: "Chat apps where you can message soma, like Discord or Telegram." })
           ),
           el("span", { className: "section-sub", text: `${configuredChannels.filter((ch) => (br[ch.key] || {}).enabled).length} active` })
         )
@@ -2197,8 +2237,8 @@
       feed.appendChild(
         el("div", { className: "section-header card-spaced" },
           el("div", null,
-            el("h2", { className: "section-title", text: "DM Pairing & Sender Access" }),
-            el("div", { className: "section-sub", text: "How pairing works: 1. Enable a bridge · 2. Send a DM to your bot to receive a one-time code · 3. Approve the code below." })
+            el("h2", { className: "section-title", text: "Who can message soma" }),
+            el("div", { className: "section-sub", text: "1. Turn on a chat app · 2. Message your bot to get a one-time code · 3. Approve the code here." })
           )
         )
       );
@@ -2278,7 +2318,7 @@
       if (availableChannels.length > 0) {
         feed.appendChild(
           el("div", { className: "section-header card-spaced" },
-            el("h2", { className: "section-title", text: "Available Channel Bridges" }),
+            el("h2", { className: "section-title", text: "More chat apps" }),
             el("span", { className: "section-sub", text: `${availableChannels.length} available` })
           )
         );
@@ -2764,8 +2804,8 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "Models & Providers" }),
-            el("div", { className: "section-sub", text: "Assign models to roles (Default, Worker, Frontier, GUI, Fallback). Settings persist automatically across restarts." })
+            el("h2", { className: "section-title", text: "AI models" }),
+            el("div", { className: "section-sub", text: "The AI models soma can use. Changes are saved automatically." })
           ),
           el("button", { className: "btn-primary", type: "button", text: "+ Add Model", onClick: () => openModelModal(null) })
         )
@@ -3306,7 +3346,7 @@
                 text: har.daemon_running ? "Background Scheduler Active" : "Scheduler Standby",
               })
             ),
-            el("div", { className: "section-sub", text: "Run scheduled tasks (intervals or 5-field cron), watch files, or receive webhooks at /webhooks/triggers/<id>." })
+            el("div", { className: "section-sub", text: "Start tasks on a schedule, when a file changes, or when another app sends a request." })
           ),
           el("button", { className: "btn-primary", type: "button", text: "+ New Automation", onClick: () => openTriggerModal(null, -1) })
         )
@@ -3622,10 +3662,10 @@
     feed.appendChild(
       el("div", { className: "section-header" },
         el("div", null,
-          el("h2", { className: "section-title", text: "Persistent Memory Rules & Facts" }),
-          el("div", { className: "section-sub", text: "Instructions, preferences, and facts automatically injected into soma's context." })
+          el("h2", { className: "section-title", text: "Things soma remembers" }),
+          el("div", { className: "section-sub", text: "Rules, facts and preferences soma keeps in mind for every task." })
         ),
-        el("span", { className: "section-sub", text: `${mems.length} of ${allMems.length} entries` })
+        el("span", { className: "section-sub", text: `${mems.length} of ${allMems.length}` })
       )
     );
     const filterBar = el("div", { className: "subtabs subtabs-wrap" });
@@ -3640,7 +3680,7 @@
     feed.appendChild(filterBar);
 
     if (mems.length === 0) {
-      feed.appendChild(el("div", { className: "card muted", text: "No memory entries match your filter. Click + Add Memory to save a persistent rule, fact, or preference." }));
+      feed.appendChild(el("div", { className: "card muted", text: "Nothing here yet. Click + Memory to teach soma a rule, fact, or preference." }));
     } else {
       for (const m of mems) {
         const effectiveStatusText = !m.enabled ? "Disabled" : (m.status === "active" ? "Active" : m.status);
@@ -3714,14 +3754,14 @@
     feed.appendChild(
       el("div", { className: "section-header card-spaced" },
         el("div", null,
-          el("h2", { className: "section-title", text: "Agent Skills (SKILL.md)" }),
-          el("div", { className: "section-sub", text: "Reusable workflow instructions discovered in .soma/skills, .agents/skills, or .skills." })
+          el("h2", { className: "section-title", text: "Skills" }),
+          el("div", { className: "section-sub", text: "Step-by-step guides soma can follow for jobs you repeat." })
         ),
-        el("span", { className: "section-sub", text: `${skills.length} skill(s)` })
+        el("span", { className: "section-sub", text: `${skills.length} skill${skills.length === 1 ? "" : "s"}` })
       )
     );
     if (skills.length === 0) {
-      feed.appendChild(el("div", { className: "card muted", text: "No skills installed yet. Click + New Skill to author a reusable SKILL.md playbook." }));
+      feed.appendChild(el("div", { className: "card muted", text: "No skills yet. Click + Skill to write a guide soma can reuse." }));
     } else {
       const grid = el("div", { className: "card-grid-2" });
       for (const sk of skills) {
@@ -4153,18 +4193,18 @@
     document.getElementById("splitLaunchCta").addEventListener("click", async (ev) => {
       const btn = ev.currentTarget;
       btn.disabled = true;
-      btn.textContent = "Launching…";
+      btn.textContent = "Turning on…";
       try {
         const desk = await apiPost("/api/desktop/start", {});
         if (appState.harness) appState.harness.desktop = desk;
         renderChrome();
         renderSplitDesktop();
-        showToast("Virtual Desktop running");
+        showToast("Desktop is on");
       } catch (e) {
         showErrorToast(e);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Launch Desktop";
+        btn.textContent = "Turn on";
       }
     });
 
@@ -4230,7 +4270,7 @@
     document.getElementById("desktopStartBtn").addEventListener("click", async () => {
       const btn = document.getElementById("desktopStartBtn");
       btn.disabled = true;
-      btn.textContent = "Launching…";
+      btn.textContent = "Turning on…";
       try {
         const desk = await apiPost("/api/desktop/start", {
           resolution: document.getElementById("desktopResSelect").value,
@@ -4239,12 +4279,12 @@
         if (appState.harness) appState.harness.desktop = desk;
         renderChrome();
         renderDesktopView();
-        showToast("Virtual Desktop running");
+        showToast("Desktop is on");
       } catch (e) {
         showErrorToast(e);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Launch Desktop";
+        btn.textContent = "Turn on";
       }
     });
     document.getElementById("desktopStopBtn").addEventListener("click", async () => {
@@ -4267,15 +4307,15 @@
       } catch (_) {}
       showToast(
         appState.desktopTakeOver
-          ? "Manual control enabled — click Hand Back Control when done"
-          : "Returned desktop to View-Only (Agent Control)"
+          ? "You have control — click Give back control when you're done"
+          : "soma has control again — you're watching"
       );
     };
     document.getElementById("desktopTakeOverBtn").addEventListener("click", toggleTakeOver);
     document.getElementById("splitTakeOverBtn").addEventListener("click", toggleTakeOver);
     [document.getElementById("desktopShield"), document.getElementById("splitDesktopShield")].forEach((sh) => {
       sh?.addEventListener("click", () => {
-        showToast("View-only mode protects agent work — click Take Over to control");
+        showToast("You're watching so you don't interrupt soma — click Take control to use it");
       });
     });
 
