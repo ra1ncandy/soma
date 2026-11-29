@@ -32,6 +32,7 @@ func newArenaCmd() *cobra.Command {
 		limit, perCategory, jobs                                                                   int
 		packDirs                                                                                   []string
 		categories                                                                                 string
+		resume                                                                                     bool
 	)
 	run := &cobra.Command{
 		Use:   "run",
@@ -96,7 +97,41 @@ func newArenaCmd() *cobra.Command {
 			}
 			defer func() { _ = proxy.Close() }()
 			out := cmd.OutOrStdout()
+			// Every result is appended to results.jsonl as it is graded, so an interrupted run
+			// loses nothing it paid for and --resume can pick it up.
+			if err := os.MkdirAll(outDir, 0o755); err != nil {
+				return err
+			}
+			journalPath := filepath.Join(outDir, "results.jsonl")
+			var prior []arena.Result
+			if resume {
+				if raw, err := os.ReadFile(journalPath); err == nil {
+					for _, line := range strings.Split(string(raw), "\n") {
+						var res arena.Result
+						if strings.TrimSpace(line) != "" && json.Unmarshal([]byte(line), &res) == nil && res.Task != "" {
+							prior = append(prior, res)
+						}
+					}
+				}
+				fmt.Fprintf(out, "resuming: %d attempt(s) already recorded in %s\n", len(prior), journalPath)
+			} else if _, err := os.Stat(journalPath); err == nil {
+				return fmt.Errorf("%s already holds results; pass --resume to continue that run or choose another --out", journalPath)
+			}
+			for _, res := range prior {
+				proxy.AddPriorSpend(res.Usage.CostUSD)
+			}
+			journal, err := os.OpenFile(journalPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = journal.Close() }()
 			runner := &arena.Runner{
+				Done: prior,
+				OnResult: func(res arena.Result) {
+					if line, err := json.Marshal(res); err == nil {
+						_, _ = journal.Write(append(line, '\n'))
+					}
+				},
 				Proxy:       proxy,
 				Config:      arena.RunConfig{ProxyBaseURL: proxy.BaseURL(), Model: model, WallClock: time.Duration(wallMinutes) * time.Minute, MemoryMax: memoryMax, Anthropic: proxy.AnthropicUpstream()},
 				Contestants: cs,
@@ -173,6 +208,7 @@ func newArenaCmd() *cobra.Command {
 	run.Flags().StringVar(&categories, "categories", "", "Keep only tasks in these comma-separated categories")
 	run.Flags().IntVar(&perCategory, "per-category", 0, "Keep at most this many tasks per category, spread evenly (0 = all)")
 	run.Flags().IntVar(&jobs, "jobs", 1, "Attempts to run at the same time")
+	run.Flags().BoolVar(&resume, "resume", false, "Continue an interrupted run in --out: attempts recorded in its results.jsonl are kept, not made again")
 	run.Flags().StringVar(&osworldDir, "osworld-dir", "", "Prepared OSWorld directory for --tier osworld (default ~/.local/share/soma-arena/osworld)")
 	run.Flags().IntVar(&limit, "limit", 0, "Run at most this many tasks, spread evenly over the selected ones (0 = all)")
 	run.Flags().BoolVar(&keep, "keep", false, "Keep every attempt's workspace, agent output and grader output under <out>/attempts")

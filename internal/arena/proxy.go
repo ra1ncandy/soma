@@ -203,6 +203,10 @@ func (p *Proxy) Calls(session string) []CallRecord {
 // SpentUSD is the total measured spend so far, across the proxy and its forks.
 func (p *Proxy) SpentUSD() float64 { return p.spend.get() }
 
+// AddPriorSpend counts money an earlier, interrupted part of the same run already spent, so the
+// spend cap covers the whole run and not just the resumed part.
+func (p *Proxy) AddPriorSpend(usd float64) { p.spend.add(usd) }
+
 // CapReached reports whether the run's spend cap has been reached.
 func (p *Proxy) CapReached() bool { return p.capUSD > 0 && p.spend.get() >= p.capUSD }
 

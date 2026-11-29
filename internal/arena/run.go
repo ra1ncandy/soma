@@ -499,6 +499,12 @@ type Runner struct {
 	Log func(string)
 	// KeepDir, when set, preserves every attempt's workspace and outputs under it.
 	KeepDir string
+	// OnResult, when set, is called with each attempt's result as soon as it is graded (from
+	// several goroutines when Jobs > 1, one call at a time).
+	OnResult func(Result)
+	// Done holds results of attempts made earlier (an interrupted run being resumed). Those
+	// attempts are not made again; their results are returned with the new ones.
+	Done []Result
 }
 
 type plannedAttempt struct {
@@ -559,12 +565,27 @@ func (r *Runner) Run(ctx context.Context) ([]Result, error) {
 		firstErr error
 		wg       sync.WaitGroup
 	)
+	// Attempts already made by the run being resumed keep their results and are skipped.
+	prior := map[string]*Result{}
+	for i := range r.Done {
+		d := &r.Done[i]
+		prior[fmt.Sprintf("%s/%s/%d", d.Contestant, d.Task, d.Repeat)] = d
+	}
+	skip := make([]bool, len(plan))
+	for i, a := range plan {
+		if d := prior[fmt.Sprintf("%s/%s/%d", a.c.Name(), a.task.ID, a.rep)]; d != nil {
+			done[i], skip[i] = d, true
+		}
+	}
 	for _, lane := range lanes {
 		wg.Add(1)
 		go func(lane *Proxy) {
 			defer wg.Done()
 			for {
 				mu.Lock()
+				for next < len(plan) && skip[next] {
+					next++
+				}
 				if firstErr != nil || next >= len(plan) {
 					mu.Unlock()
 					return
@@ -589,6 +610,9 @@ func (r *Runner) Run(ctx context.Context) ([]Result, error) {
 					return
 				}
 				done[i] = &res
+				if r.OnResult != nil {
+					r.OnResult(res)
+				}
 				mu.Unlock()
 				if r.Log != nil {
 					r.Log(fmt.Sprintf("%s/%s #%d pass=%v calls=%d tokens=%d cost=$%.4f wall=%.0fs spent=$%.2f",

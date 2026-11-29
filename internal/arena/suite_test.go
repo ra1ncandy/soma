@@ -93,6 +93,41 @@ func TestRunnerMetersConcurrentAttemptsSeparately(t *testing.T) {
 	}
 }
 
+// A resumed run keeps the results it already has and makes only the missing attempts.
+func TestRunnerResumeSkipsRecordedAttempts(t *testing.T) {
+	var upstreamCalls atomic.Int32
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalls.Add(1)
+		_, _ = io.WriteString(w, `{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":1}}`)
+	}))
+	defer up.Close()
+	p, err := NewProxy(up.URL+"/v1", "k", Price{Input: 1, Output: 1}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	pass := func(context.Context, string) (bool, string) { return true, "" }
+	tasks := []Task{{ID: "t1", MaxCalls: 5, GradeFunc: pass}, {ID: "t2", MaxCalls: 5, GradeFunc: pass}}
+	prior := []Result{
+		{Task: "t1", Contestant: "a", Repeat: 1, Passed: false, GraderOut: "kept"},
+		{Task: "t2", Contestant: "b", Repeat: 1, Passed: true, GraderOut: "kept"},
+	}
+	var fresh []string
+	r := &Runner{Proxy: p, Config: RunConfig{Model: "m"}, Tasks: tasks, Jobs: 2, Done: prior,
+		OnResult:    func(res Result) { fresh = append(fresh, res.Contestant+"/"+res.Task) },
+		Contestants: []Contestant{callingContestant{"a", func(Task) int { return 1 }}, callingContestant{"b", func(Task) int { return 1 }}}}
+	results, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 4 || upstreamCalls.Load() != 2 || len(fresh) != 2 {
+		t.Fatalf("%d results, %d upstream calls, new attempts %v; want 4, 2 and two new", len(results), upstreamCalls.Load(), fresh)
+	}
+	if results[0].GraderOut != "kept" || results[0].Passed || results[3].GraderOut != "kept" || results[1].Contestant != "b" || results[1].Usage.Calls != 1 {
+		t.Fatalf("results %+v", results)
+	}
+}
+
 // The spend cap covers all lanes together: a concurrent run stops once it is reached.
 func TestRunnerStopsAtSharedSpendCap(t *testing.T) {
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
