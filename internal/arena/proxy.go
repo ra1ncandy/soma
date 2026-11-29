@@ -33,6 +33,9 @@ type Usage struct {
 	OutputTokens     int     `json:"output_tokens"`
 	CostUSD          float64 `json:"cost_usd"`
 	Refused          int     `json:"refused_calls"`
+	// UpstreamErrors counts calls the upstream answered with 429 or a 5xx status (rate limits,
+	// overload). They are not charged to the call budget: the contestant got no model reply.
+	UpstreamErrors int `json:"upstream_errors,omitempty"`
 }
 
 // Price is USD per million tokens, used to enforce the spend cap. CacheWrite defaults to 1.25x
@@ -48,12 +51,34 @@ func (p Price) cacheWrite() float64 {
 	return 1.25 * p.Input
 }
 
-// Proxy is a metering reverse proxy in front of an OpenAI-compatible endpoint.
+// spend is the money counter shared by a proxy and its forks, so one spend cap covers a run
+// however many attempts are in flight.
+type spend struct {
+	mu    sync.Mutex
+	total float64
+}
+
+func (s *spend) add(v float64) {
+	s.mu.Lock()
+	s.total += v
+	s.mu.Unlock()
+}
+
+func (s *spend) get() float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.total
+}
+
+// Proxy is a metering reverse proxy in front of an OpenAI-compatible endpoint. It meters one
+// session at a time; Fork gives each concurrent attempt its own address.
 type Proxy struct {
 	upstream *url.URL
 	apiKey   string
 	price    Price
 	capUSD   float64
+	spend    *spend
+	forks    []*Proxy
 
 	mu       sync.Mutex
 	session  string
@@ -64,7 +89,6 @@ type Proxy struct {
 	// forceAnthropic selects Anthropic mode for an upstream that is not api.anthropic.com (tests).
 	forceAnthropic bool
 	calls          map[string][]CallRecord
-	totalUSD       float64
 
 	ln  net.Listener
 	srv *http.Server
@@ -81,17 +105,45 @@ func NewProxy(upstreamBase, apiKey string, price Price, spendCapUSD float64) (*P
 	if err != nil {
 		return nil, err
 	}
-	p := &Proxy{upstream: u, apiKey: apiKey, price: price, capUSD: spendCapUSD, ln: ln, usage: map[string]*Usage{}, calls: map[string][]CallRecord{}}
+	p := &Proxy{upstream: u, apiKey: apiKey, price: price, capUSD: spendCapUSD, spend: &spend{}, ln: ln, usage: map[string]*Usage{}, calls: map[string][]CallRecord{}}
 	p.srv = &http.Server{Handler: p}
 	go func() { _ = p.srv.Serve(ln) }()
 	return p, nil
 }
 
+// Fork starts another listener with the same upstream, key, prices and spend cap, and its own
+// session state. Concurrent attempts each get one, so a request is attributed to an attempt by
+// the address it arrives at and no contestant has to send anything extra. Spend is shared: the
+// cap applies to the proxy and all its forks together. Closing the proxy closes its forks.
+func (p *Proxy) Fork() (*Proxy, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	f := &Proxy{upstream: p.upstream, apiKey: p.apiKey, price: p.price, capUSD: p.capUSD, spend: p.spend,
+		forceAnthropic: p.forceAnthropic, ln: ln, usage: map[string]*Usage{}, calls: map[string][]CallRecord{}}
+	p.forks = append(p.forks, f)
+	p.mu.Unlock()
+	f.srv = &http.Server{Handler: f}
+	go func() { _ = f.srv.Serve(ln) }()
+	return f, nil
+}
+
 // BaseURL is the OpenAI-compatible base URL contestants should use.
 func (p *Proxy) BaseURL() string { return "http://" + p.ln.Addr().String() + "/v1" }
 
-// Close stops the proxy.
-func (p *Proxy) Close() error { return p.srv.Close() }
+// Close stops the proxy and its forks.
+func (p *Proxy) Close() error {
+	p.mu.Lock()
+	forks := p.forks
+	p.forks = nil
+	p.mu.Unlock()
+	for _, f := range forks {
+		_ = f.Close()
+	}
+	return p.srv.Close()
+}
 
 // Begin starts metering a new session with its own call budget.
 func (p *Proxy) Begin(session string, maxCalls int) {
@@ -131,12 +183,11 @@ func (p *Proxy) Calls(session string) []CallRecord {
 	return append([]CallRecord(nil), p.calls[session]...)
 }
 
-// SpentUSD is the total measured spend so far.
-func (p *Proxy) SpentUSD() float64 {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.totalUSD
-}
+// SpentUSD is the total measured spend so far, across the proxy and its forks.
+func (p *Proxy) SpentUSD() float64 { return p.spend.get() }
+
+// CapReached reports whether the run's spend cap has been reached.
+func (p *Proxy) CapReached() bool { return p.capUSD > 0 && p.spend.get() >= p.capUSD }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
@@ -150,7 +201,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case u == nil:
 		refuse = "no active arena session"
-	case p.capUSD > 0 && p.totalUSD >= p.capUSD:
+	case p.capUSD > 0 && p.spend.get() >= p.capUSD:
 		refuse = fmt.Sprintf("arena spend cap of $%.2f reached", p.capUSD)
 	case p.maxCalls > 0 && u.Calls >= p.maxCalls && isModelCall(r):
 		refuse = fmt.Sprintf("arena call budget of %d model calls exhausted", p.maxCalls)
@@ -224,7 +275,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				resp.Body = &meteringBody{rc: resp.Body, sse: strings.Contains(resp.Header.Get("Content-Type"), "event-stream"),
 					onDone: func(body []byte, sse bool) {
 						in, cached, write, out := extractUsage(body, sse)
-						p.record(in, cached, write, out)
+						p.record(session, status, in, cached, write, out)
 						if rec == nil {
 							return
 						}
@@ -335,12 +386,21 @@ func isModelCall(r *http.Request) bool {
 	return r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/chat/completions") || strings.HasSuffix(r.URL.Path, "/responses") || strings.HasSuffix(r.URL.Path, "/messages"))
 }
 
-func (p *Proxy) record(in, cached, write, out int) {
+// record adds one finished model call to the session it was made in (not to whichever session
+// is current when the response ends).
+func (p *Proxy) record(session string, status, in, cached, write, out int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	u := p.usage[p.session]
+	u := p.usage[session]
 	if u == nil {
 		return
+	}
+	if status == http.StatusTooManyRequests || status >= 500 {
+		// Rate limit or overload: the contestant got no model reply, so the call is handed back.
+		u.UpstreamErrors++
+		if u.Calls > 0 {
+			u.Calls--
+		}
 	}
 	u.InputTokens += in
 	u.CachedTokens += cached
@@ -349,7 +409,7 @@ func (p *Proxy) record(in, cached, write, out int) {
 	cost := (float64(in-cached-write)*p.price.Input + float64(cached)*p.price.Cached +
 		float64(write)*p.price.cacheWrite() + float64(out)*p.price.Output) / 1e6
 	u.CostUSD += cost
-	p.totalUSD += cost
+	p.spend.add(cost)
 }
 
 // meteringBody passes the response through unchanged and extracts token usage from it (a JSON

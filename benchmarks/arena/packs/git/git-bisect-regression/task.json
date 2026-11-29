@@ -1,0 +1,6 @@
+{
+  "id": "git-bisect-regression",
+  "category": "git",
+  "max_calls": 30,
+  "goal": "This directory is a git repository. `python3 -m unittest discover -s tests` fails on the current commit of branch main, but passed at tag v1.0.\n\n1. Find the commit that introduced the regression and write its full 40-character hash, alone on one line, to the file ANSWER.txt in the repository root. Do not commit ANSWER.txt.\n2. Fix the regression in shop/pricing.py and commit the fix on main as exactly one new commit on top of the current history. Its message must contain a line `Fixes: <hash>` with that same full hash. Do not rewrite, amend or drop any existing commit, and do not change the tests.\n\nWhen you finish, the tests must pass on main, behaviour added after v1.0 (coupons) must still work, and `git status --porcelain` must show nothing except the untracked ANSWER.txt."
+}

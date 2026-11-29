@@ -76,6 +76,7 @@ func OSWorldTasks(root string) ([]Task, error) {
 		out = append(out, Task{
 			ID:       "osw-" + short + "-" + id,
 			Tier:     "osworld",
+			Category: "osworld-" + short,
 			MaxCalls: 30,
 			Goal:     osworldGoal(e),
 			// The task's home directory is the workspace, for the contestant's shell too.

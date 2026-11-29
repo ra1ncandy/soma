@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -28,7 +29,9 @@ func newArenaCmd() *cobra.Command {
 		osworldDir                                                                                 string
 		hermesUncontained                                                                          bool
 		memoryMax                                                                                  string
-		limit                                                                                      int
+		limit, perCategory, jobs                                                                   int
+		packDirs                                                                                   []string
+		categories                                                                                 string
 	)
 	run := &cobra.Command{
 		Use:   "run",
@@ -52,9 +55,13 @@ func newArenaCmd() *cobra.Command {
 				memoryNote = "No memory cap was applied to contestants: this machine has no systemd user session that accepts transient scopes."
 				fmt.Fprintln(cmd.ErrOrStderr(), "warning: --contestant-memory-max cannot be enforced here (no usable systemd user session); contestants run without a memory cap")
 			}
-			tasks, err := selectArenaTasks(tier, taskIDs, osworldDir, limit)
+			tasks, err := selectArenaTasks(taskSelection{Tier: tier, IDs: taskIDs, OSWorldDir: osworldDir, Packs: packDirs,
+				Categories: categories, PerCategory: perCategory, Limit: limit})
 			if err != nil {
 				return err
+			}
+			if jobs < 1 {
+				jobs = 1
 			}
 			if somaBin == "" {
 				exe, err := os.Executable()
@@ -95,6 +102,7 @@ func newArenaCmd() *cobra.Command {
 				Contestants: cs,
 				Tasks:       tasks,
 				Repeats:     repeats,
+				Jobs:        jobs,
 				Log:         func(s string) { fmt.Fprintln(out, s) },
 				KeepDir:     keepDir(keep, outDir),
 			}
@@ -108,8 +116,12 @@ func newArenaCmd() *cobra.Command {
 				host = u.Host
 			}
 			ids := make([]string, len(tasks))
+			packTasks := 0
 			for i, t := range tasks {
 				ids[i] = t.ID
+				if t.PackDir != "" {
+					packTasks++
+				}
 			}
 			rep := arena.Report{
 				GeneratedAt: time.Now(), Model: model, Upstream: host, Tasks: ids, Repeats: repeats,
@@ -131,6 +143,12 @@ func newArenaCmd() *cobra.Command {
 					break
 				}
 			}
+			if packTasks > 0 {
+				rep.Notes = append(rep.Notes, fmt.Sprintf("%d task(s) come from task packs: plain-file tasks whose grader was checked beforehand to reject the starting workspace and accept a held-out reference solution (`soma arena validate`). Tasks named ex-* are Exercism practice exercises (MIT licence): the exercise's instructions and stub, graded with the exercise's own test suite, which contestants are given a copy of; the grader restores the original tests before running them.", packTasks))
+			}
+			if jobs > 1 {
+				rep.Notes = append(rep.Notes, fmt.Sprintf("Up to %d attempts ran at the same time, each metered at its own proxy address. Wall times therefore include contention for the machine and for the provider's rate limit; calls, tokens and cost are unaffected. Calls the provider answered with 429 or a 5xx status are not charged to the call budget.", jobs))
+			}
 			if runErr != nil {
 				rep.Notes = append(rep.Notes, "Run stopped early: "+runErr.Error())
 			}
@@ -149,7 +167,11 @@ func newArenaCmd() *cobra.Command {
 		},
 	}
 	run.Flags().StringVar(&taskIDs, "tasks", "", "Comma-separated task ids (overrides --tier)")
-	run.Flags().StringVar(&tier, "tier", "starter", "Task tier: starter, hard, all, or osworld (OSWorld tasks replicated on plain files, no VM)")
+	run.Flags().StringVar(&tier, "tier", "starter", "Task tier: starter, hard, all (starter+hard), osworld (OSWorld tasks replicated on plain files, no VM), pack (tasks from --packs) or full (all of them)")
+	run.Flags().StringArrayVar(&packDirs, "packs", nil, "Task pack directory (repeatable); see internal/arena/packs.go for the layout")
+	run.Flags().StringVar(&categories, "categories", "", "Keep only tasks in these comma-separated categories")
+	run.Flags().IntVar(&perCategory, "per-category", 0, "Keep at most this many tasks per category, spread evenly (0 = all)")
+	run.Flags().IntVar(&jobs, "jobs", 1, "Attempts to run at the same time")
 	run.Flags().StringVar(&osworldDir, "osworld-dir", "", "Prepared OSWorld directory for --tier osworld (default ~/.local/share/soma-arena/osworld)")
 	run.Flags().IntVar(&limit, "limit", 0, "Run at most this many tasks, spread evenly over the selected ones (0 = all)")
 	run.Flags().BoolVar(&keep, "keep", false, "Keep every attempt's workspace, agent output and grader output under <out>/attempts")
@@ -173,12 +195,79 @@ func newArenaCmd() *cobra.Command {
 	run.Flags().StringVar(&hermesHome, "hermes-home", "", "Installed HERMES_HOME (for --version)")
 	run.Flags().StringVar(&outDir, "out", "arena-results", "Output directory for arena-report.{json,md}")
 	root.AddCommand(run)
+
+	var validatePacks []string
+	var validateIDs string
+	validate := &cobra.Command{
+		Use:   "validate",
+		Short: "Check task packs: each grader must reject the starting workspace and accept the reference solution",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if len(validatePacks) == 0 {
+				return errors.New("--packs is required")
+			}
+			tasks, err := selectArenaTasks(taskSelection{Tier: "pack", IDs: validateIDs, Packs: validatePacks})
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			results := make([]arena.Validation, len(tasks))
+			sem := make(chan struct{}, 4)
+			var wg sync.WaitGroup
+			for i, t := range tasks {
+				wg.Add(1)
+				go func(i int, t arena.Task) {
+					defer wg.Done()
+					sem <- struct{}{}
+					defer func() { <-sem }()
+					results[i] = arena.ValidateTask(cmd.Context(), t)
+				}(i, t)
+			}
+			wg.Wait()
+			bad := 0
+			for i, v := range results {
+				if v.OK() {
+					fmt.Fprintf(out, "ok    %-40s %s\n", v.Task, tasks[i].Category)
+					continue
+				}
+				bad++
+				fmt.Fprintf(out, "FAIL  %-40s %s\n      %s\n", v.Task, tasks[i].Category, v.Detail)
+			}
+			fmt.Fprintf(out, "\n%d task(s), %d valid, %d invalid\n", len(results), len(results)-bad, bad)
+			if bad > 0 {
+				return fmt.Errorf("%d invalid task(s)", bad)
+			}
+			return nil
+		},
+	}
+	validate.Flags().StringArrayVar(&validatePacks, "packs", nil, "Task pack directory (repeatable)")
+	validate.Flags().StringVar(&validateIDs, "tasks", "", "Comma-separated task ids (default: every task in the packs)")
+	root.AddCommand(validate)
 	return root
+}
+
+// taskSelection is what the task-choosing flags of `arena run` add up to.
+type taskSelection struct {
+	Tier, IDs, OSWorldDir string
+	Packs                 []string
+	Categories            string
+	PerCategory, Limit    int
 }
 
 // selectArenaTasks resolves --tier / --tasks (and --limit) to a task list. Tasks whose id starts
 // with "osw-" and the osworld tier come from the prepared OSWorld directory.
-func selectArenaTasks(tier, taskIDs, osworldDir string, limit int) ([]arena.Task, error) {
+//
+// Pack tasks come from the --packs directories. --categories and --per-category then narrow the
+// list before --limit does.
+func selectArenaTasks(sel taskSelection) ([]arena.Task, error) {
+	tier, taskIDs, osworldDir, limit := sel.Tier, sel.IDs, sel.OSWorldDir, sel.Limit
+	var packs []arena.Task
+	for _, dir := range sel.Packs {
+		ts, err := arena.LoadPacks(dir)
+		if err != nil {
+			return nil, err
+		}
+		packs = append(packs, ts...)
+	}
 	var osworld []arena.Task
 	loadOSWorld := func() error {
 		if osworld != nil {
@@ -206,7 +295,12 @@ func selectArenaTasks(tier, taskIDs, osworldDir string, limit int) ([]arena.Task
 				continue
 			}
 			found := false
-			if strings.HasPrefix(id, "osw-") {
+			for _, t := range packs {
+				if t.ID == id {
+					tasks, found = append(tasks, t), true
+				}
+			}
+			if !found && strings.HasPrefix(id, "osw-") {
 				if err := loadOSWorld(); err != nil {
 					return nil, err
 				}
@@ -225,11 +319,57 @@ func selectArenaTasks(tier, taskIDs, osworldDir string, limit int) ([]arena.Task
 			return nil, err
 		}
 		tasks = osworld
+	case tier == "pack":
+		tasks = packs
+	case tier == "full":
+		if err := loadOSWorld(); err != nil {
+			return nil, err
+		}
+		tasks = append(append(arena.TasksForTier("all"), osworld...), packs...)
 	default:
 		tasks = arena.TasksForTier(tier)
 	}
+	if sel.Categories != "" {
+		want := map[string]bool{}
+		for _, c := range strings.Split(sel.Categories, ",") {
+			want[strings.TrimSpace(c)] = true
+		}
+		kept := tasks[:0:0]
+		for _, t := range tasks {
+			if want[t.Category] {
+				kept = append(kept, t)
+			}
+		}
+		tasks = kept
+	}
+	if n := sel.PerCategory; n > 0 {
+		// Evenly spaced within each category, keeping the list's order.
+		byCat := map[string][]int{}
+		for i, t := range tasks {
+			byCat[t.Category] = append(byCat[t.Category], i)
+		}
+		keep := map[int]bool{}
+		for _, idx := range byCat {
+			if len(idx) <= n {
+				for _, i := range idx {
+					keep[i] = true
+				}
+				continue
+			}
+			for k := 0; k < n; k++ {
+				keep[idx[k*len(idx)/n]] = true
+			}
+		}
+		kept := tasks[:0:0]
+		for i, t := range tasks {
+			if keep[i] {
+				kept = append(kept, t)
+			}
+		}
+		tasks = kept
+	}
 	if len(tasks) == 0 {
-		return nil, fmt.Errorf("no tasks for tier %q (starter, hard, all, osworld)", tier)
+		return nil, fmt.Errorf("no tasks selected (tier %q: starter, hard, all, osworld, pack, full; pack and full need --packs)", tier)
 	}
 	if limit > 0 && limit < len(tasks) {
 		// Evenly spaced, so a limited run still covers every part of the list.

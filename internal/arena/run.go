@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -473,6 +474,7 @@ func cleanEnv() []string {
 // Result is one measured contestant attempt at one task.
 type Result struct {
 	Task       string  `json:"task"`
+	Category   string  `json:"category,omitempty"`
 	Contestant string  `json:"contestant"`
 	Repeat     int     `json:"repeat"`
 	Passed     bool    `json:"passed"`
@@ -490,20 +492,28 @@ type Runner struct {
 	Contestants []Contestant
 	Tasks       []Task
 	Repeats     int
+	// Jobs is how many attempts run at the same time (default 1). Each has its own proxy address,
+	// so metering stays per attempt; wall times then include contention between attempts.
+	Jobs int
 	// Log receives progress lines.
 	Log func(string)
 	// KeepDir, when set, preserves every attempt's workspace and outputs under it.
 	KeepDir string
 }
 
-// Run executes all attempts sequentially (one metered session at a time) and stops early when
-// the proxy's spend cap is reached.
-func (r *Runner) Run(ctx context.Context) ([]Result, error) {
-	var results []Result
+type plannedAttempt struct {
+	c    Contestant
+	task Task
+	rep  int
+}
+
+// plan lists every attempt in the order a sequential run makes them.
+func (r *Runner) plan() []plannedAttempt {
 	repeats := r.Repeats
 	if repeats <= 0 {
 		repeats = 1
 	}
+	var out []plannedAttempt
 	for rep := 1; rep <= repeats; rep++ {
 		for _, task := range r.Tasks {
 			// Alternate contestant order per repeat so neither always runs first.
@@ -514,25 +524,96 @@ func (r *Runner) Run(ctx context.Context) ([]Result, error) {
 				}
 			}
 			for _, c := range order {
-				if r.Proxy.capUSD > 0 && r.Proxy.SpentUSD() >= r.Proxy.capUSD {
-					return results, fmt.Errorf("spend cap $%.2f reached after %d attempts", r.Proxy.capUSD, len(results))
-				}
-				res, err := r.attempt(ctx, c, task, rep)
-				if err != nil {
-					return results, err
-				}
-				results = append(results, res)
-				if r.Log != nil {
-					r.Log(fmt.Sprintf("%s/%s #%d pass=%v calls=%d tokens=%d cost=$%.4f wall=%.0fs",
-						res.Contestant, res.Task, rep, res.Passed, res.Usage.Calls, res.Usage.InputTokens+res.Usage.OutputTokens, res.Usage.CostUSD, res.WallSec))
-				}
+				out = append(out, plannedAttempt{c, task, rep})
 			}
 		}
+	}
+	return out
+}
+
+// Run executes all attempts, Jobs at a time, and stops early when the proxy's spend cap is
+// reached. Results come back in plan order whatever order the attempts finished in.
+func (r *Runner) Run(ctx context.Context) ([]Result, error) {
+	plan := r.plan()
+	jobs := r.Jobs
+	if jobs < 1 {
+		jobs = 1
+	}
+	if jobs > len(plan) {
+		jobs = len(plan)
+	}
+	lanes := []*Proxy{r.Proxy}
+	for len(lanes) < jobs {
+		f, err := r.Proxy.Fork()
+		if err != nil {
+			return nil, err
+		}
+		lanes = append(lanes, f)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		mu       sync.Mutex
+		next     int
+		done     = make([]*Result, len(plan))
+		firstErr error
+		wg       sync.WaitGroup
+	)
+	for _, lane := range lanes {
+		wg.Add(1)
+		go func(lane *Proxy) {
+			defer wg.Done()
+			for {
+				mu.Lock()
+				if firstErr != nil || next >= len(plan) {
+					mu.Unlock()
+					return
+				}
+				if r.Proxy.CapReached() {
+					firstErr = fmt.Errorf("spend cap $%.2f reached", r.Proxy.capUSD)
+					mu.Unlock()
+					return
+				}
+				i := next
+				next++
+				mu.Unlock()
+				a := plan[i]
+				res, err := r.attempt(ctx, lane, a.c, a.task, a.rep)
+				mu.Lock()
+				if err != nil {
+					if firstErr == nil {
+						firstErr = err
+						cancel()
+					}
+					mu.Unlock()
+					return
+				}
+				done[i] = &res
+				mu.Unlock()
+				if r.Log != nil {
+					r.Log(fmt.Sprintf("%s/%s #%d pass=%v calls=%d tokens=%d cost=$%.4f wall=%.0fs spent=$%.2f",
+						res.Contestant, res.Task, a.rep, res.Passed, res.Usage.Calls, res.Usage.InputTokens+res.Usage.OutputTokens, res.Usage.CostUSD, res.WallSec, r.Proxy.SpentUSD()))
+				}
+			}
+		}(lane)
+	}
+	wg.Wait()
+	var results []Result
+	for _, d := range done {
+		if d != nil {
+			results = append(results, *d)
+		}
+	}
+	if firstErr != nil {
+		return results, fmt.Errorf("%w after %d attempts", firstErr, len(results))
 	}
 	return results, nil
 }
 
-func (r *Runner) attempt(ctx context.Context, c Contestant, task Task, rep int) (Result, error) {
+// attempt runs one contestant on one task, metered through lane.
+func (r *Runner) attempt(ctx context.Context, lane *Proxy, c Contestant, task Task, rep int) (Result, error) {
+	cfg := r.Config
+	cfg.ProxyBaseURL = lane.BaseURL()
 	dir, err := os.MkdirTemp("", "arena-"+task.ID+"-")
 	if err != nil {
 		return Result{}, err
@@ -541,10 +622,10 @@ func (r *Runner) attempt(ctx context.Context, c Contestant, task Task, rep int) 
 	if err := task.Seed(dir); err != nil {
 		return Result{}, fmt.Errorf("seed %s: %w", task.ID, err)
 	}
-	run := func(ctx context.Context, dir string) (string, error) { return c.Run(ctx, r.Config, task, dir) }
+	run := func(ctx context.Context, dir string) (string, error) { return c.Run(ctx, cfg, task, dir) }
 	if p, ok := c.(preparer); ok {
-		r.Proxy.BeginWarmup()
-		prepared, cleanup, err := p.Prepare(ctx, r.Config, task, dir)
+		lane.BeginWarmup()
+		prepared, cleanup, err := p.Prepare(ctx, cfg, task, dir)
 		if err != nil {
 			return Result{}, fmt.Errorf("prepare %s: %w", c.Name(), err)
 		}
@@ -552,7 +633,7 @@ func (r *Runner) attempt(ctx context.Context, c Contestant, task Task, rep int) 
 		run = prepared
 	}
 	session := fmt.Sprintf("%s/%s/%d", c.Name(), task.ID, rep)
-	r.Proxy.Begin(session, task.MaxCalls)
+	lane.Begin(session, task.MaxCalls)
 	wall := r.Config.WallClock
 	if wall <= 0 {
 		wall = 20 * time.Minute
@@ -561,8 +642,8 @@ func (r *Runner) attempt(ctx context.Context, c Contestant, task Task, rep int) 
 	start := time.Now()
 	agentOut, runErr := run(runCtx, dir)
 	cancel()
-	res := Result{Task: task.ID, Contestant: c.Name(), Repeat: rep, WallSec: time.Since(start).Seconds(), Usage: r.Proxy.End(session)}
-	calls := r.Proxy.Calls(session)
+	res := Result{Task: task.ID, Category: task.Category, Contestant: c.Name(), Repeat: rep, WallSec: time.Since(start).Seconds(), Usage: lane.End(session)}
+	calls := lane.Calls(session)
 	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 		res.TimedOut = true
 	}

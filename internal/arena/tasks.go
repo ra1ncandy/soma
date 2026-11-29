@@ -15,7 +15,9 @@ import (
 type Task struct {
 	ID string
 	// Tier groups tasks: "starter" (empty means starter) or "hard".
-	Tier     string
+	Tier string
+	// Category is the kind of work (coding, data, git, ...), for per-category results.
+	Category string
 	Goal     string
 	MaxCalls int
 	Files    map[string]string
@@ -29,6 +31,8 @@ type Task struct {
 	// tasks written in terms of ~ or /home/user. It also keeps a contestant that runs on the
 	// host from editing the operator's real home directory.
 	HomeIsWorkspace bool
+	// PackDir is the directory a pack task was loaded from (see packs.go); empty otherwise.
+	PackDir string
 }
 
 // Seed writes the task's starting files into dir.
@@ -228,7 +232,18 @@ func TasksForTier(tier string) []Task {
 }
 
 // AllTasks is every registered task, starter tier first.
-func AllTasks() []Task { return append(append([]Task(nil), Tasks...), HardTasks...) }
+func AllTasks() []Task {
+	out := append(append([]Task(nil), Tasks...), HardTasks...)
+	for i := range out {
+		if out[i].Category == "" {
+			out[i].Category = "coding-starter"
+			if out[i].Tier == "hard" {
+				out[i].Category = "coding-hard"
+			}
+		}
+	}
+	return out
+}
 
 // TaskByID looks a task up.
 func TaskByID(id string) (Task, bool) {
