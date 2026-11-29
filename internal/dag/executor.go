@@ -288,8 +288,38 @@ func NewExecutor(
 		if lt.DelegateFunc == nil {
 			lt.DelegateFunc = ex.RunDelegatedTasks
 		}
+		if lt.DescribeImageFunc == nil {
+			lt.DescribeImageFunc = ex.describeImage
+		}
 	}
 	return ex
+}
+
+// ImageDescriber is implemented by providers whose models can be shown an image directly.
+type ImageDescriber interface {
+	DescribeImage(ctx context.Context, modelID, mimeType string, data []byte, prompt string) (string, error)
+}
+
+// describeImage shows an image to the model the calling branch runs on, for vision_analyze. It
+// is one extra model call, outside the branch's conversation, so the image never enters the
+// prompt history.
+func (e *Executor) describeImage(ctx context.Context, call ToolCall, mimeType string, data []byte, prompt string) (string, error) {
+	d, ok := e.Provider.(ImageDescriber)
+	if !ok {
+		return "", errors.New("the configured provider cannot be shown images; set SOMA_VISION_URL to a vision endpoint")
+	}
+	accID := ""
+	if br, err := e.Store.GetBranch(ctx, call.BranchID); err == nil {
+		accID = br.ActiveAccountID
+	}
+	if accID == "" && len(e.AccountIDs) > 0 {
+		accID = e.AccountIDs[0]
+	}
+	acc, err := e.Store.GetAccount(ctx, accID)
+	if err != nil || strings.TrimSpace(acc.ModelID) == "" {
+		return "", errors.New("no model is known for this branch")
+	}
+	return d.DescribeImage(ctx, acc.ModelID, mimeType, data, prompt)
 }
 
 func (e *Executor) forkBranchFromCurrentHead(ctx context.Context, runID, fromBranchID, label, reason string) (string, error) {
@@ -878,6 +908,15 @@ func (e *Executor) ExecuteBranch(ctx context.Context, branchID string, maxTurns 
 			l2 = append(l2, entry)
 			pendingDeltaAppends = append(pendingDeltaAppends, entry)
 			tail.NoticesInLog = true
+		}
+		// The same goes for repeated tool calls. The stall count used to reach the model only
+		// through the live tail, which was attached while the count was above zero and gone again
+		// on the next request: an ordinary test, edit, test loop flipped it every other turn, each
+		// flip rewriting the previous request's last message.
+		if notice := stallNotice(branch.StallCount, e.Profile.MaxStalls, e.EnforceStallBreaker); notice != "" {
+			entry := compiler.LogEntry{Kind: "rule_notice", Name: "repeated_calls", TurnIndex: nextTurn, Observation: notice}
+			l2 = append(l2, entry)
+			pendingDeltaAppends = append(pendingDeltaAppends, entry)
 		}
 
 		// Drain any pending cross-agent Blackboard findings/graveyard notices into Layer 2 (keeping Layer 0+1 frozen).
@@ -1595,6 +1634,27 @@ func (e *Executor) ExecuteBranch(ctx context.Context, branchID string, maxTurns 
 	return res, nil
 }
 
+// stallNotice is what the model is told when it keeps repeating tool calls it has just made (see
+// the stall count in ExecuteBranch). One repeat is normal: re-running the tests after an edit
+// matches the call from two turns back. The notice starts at the second repeat in a row, or one
+// short of the stall breaker if that comes sooner, so a run that is about to be stopped has been
+// warned once.
+func stallNotice(stalls, maxStalls int, breakerOn bool) string {
+	warnAt := 2
+	if breakerOn && maxStalls > 0 && maxStalls-1 < warnAt {
+		warnAt = maxStalls - 1
+	}
+	if stalls <= 0 || stalls < warnAt {
+		return ""
+	}
+	notice := fmt.Sprintf("REPEATED TOOL CALLS: for %d turns in a row you have repeated tool calls you had just made, with the same arguments. "+
+		"Running them again will give the same result. Change your approach, or finish with your summary if the work is done.", stalls)
+	if breakerOn && maxStalls > 0 {
+		notice += fmt.Sprintf(" The run is stopped after %d such turns.", maxStalls)
+	}
+	return notice
+}
+
 // isPollOnlyTurn reports turns that only wait on background jobs. Repeating an identical
 // bg_poll while a build runs is progress, not a loop, so it never counts toward the stall breaker.
 func isPollOnlyTurn(resp *GenerateResponse) bool {
@@ -2218,6 +2278,10 @@ type LocalToolRunner struct {
 	HTTPClient     *http.Client
 	SearchEndpoint string
 	VisionBaseURL  string
+	// DescribeImageFunc lets vision_analyze show an image to the run's own model when no
+	// dedicated vision endpoint (VisionBaseURL / SOMA_VISION_URL) is configured (set by
+	// NewExecutor). Without it the tool reports only the file's format and size.
+	DescribeImageFunc func(ctx context.Context, call ToolCall, mimeType string, data []byte, prompt string) (string, error)
 	// OnClose releases resources created for this runner (e.g. MCP server processes it spawned).
 	OnClose func()
 	// AllowUnsandboxedExec lets exec/bg_exec run a bare host shell when Sandbox is nil.
@@ -2374,7 +2438,13 @@ func (r *LocalToolRunner) Execute(ctx context.Context, call ToolCall) (ToolOutpu
 			imgPath, _ = args["path"].(string)
 		}
 		prompt, _ := args["prompt"].(string)
-		return ExecuteVisionAnalyze(ctx, r.HTTPClient, r.VisionBaseURL, "", "", call.WorkspaceDir, imgPath, prompt)
+		var describe DescribeImageFunc
+		if r.DescribeImageFunc != nil {
+			describe = func(ctx context.Context, mimeType string, data []byte, prompt string) (string, error) {
+				return r.DescribeImageFunc(ctx, call, mimeType, data, prompt)
+			}
+		}
+		return executeVisionAnalyze(ctx, r.HTTPClient, r.VisionBaseURL, "", "", call.WorkspaceDir, imgPath, prompt, describe)
 
 	case "exec":
 		command, _ := args["command"].(string)

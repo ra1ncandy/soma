@@ -726,11 +726,14 @@ func buildMessages(frame compiler.CompiledFrame, passReasoning, withProviderCont
 
 	lastRole, _ := msgs[len(msgs)-1]["role"].(string)
 	hasViewport := frame.Tail.Viewport != nil && frame.Tail.Viewport.DataURI != ""
-	// The live tail is rebuilt on every request. Notices the kernel already put in the log
-	// (NoticesInLog) need no tail of their own.
+	// The live tail is rebuilt on every request, so whatever it adds to the conversation is gone
+	// from the next one: the provider's prompt cache misses from that point, and providers that
+	// bind the model's reasoning to the conversation so far (Anthropic) discard that reasoning.
+	// It is therefore sent only for what cannot live in the append-only log. Notices the kernel
+	// put in the log (NoticesInLog) and the stall count (see stallNotice) need no tail.
 	noticesInTail := !frame.Tail.NoticesInLog &&
 		((frame.Tail.StepBudgetRemaining > 0 && frame.Tail.StepBudgetRemaining <= 2) || frame.Tail.Notices() != "")
-	needsTail := hasViewport || frame.Tail.StallCount > 0 || noticesInTail || frame.Tail.GitDiffStat != ""
+	needsTail := hasViewport || noticesInTail || frame.Tail.GitDiffStat != ""
 	if needsTail {
 		if hasViewport {
 			parts := []map[string]any{

@@ -4,11 +4,15 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -22,7 +26,12 @@ type AnthropicProvider struct {
 	BaseURL    string // default https://api.anthropic.com/v1
 	APIKey     string
 	HTTPClient *http.Client
-	MaxTokens  int
+	// MaxTokens is the output budget per response, thinking included. Zero means the model's
+	// default (see maxTokensFor).
+	MaxTokens int
+	// MaxRateLimitWait is how long one Generate call may spend waiting out HTTP 429s before it
+	// reports a RateLimitError (default 60s). A rate limit that asks for more is reported at once.
+	MaxRateLimitWait time.Duration
 	// OnDelta receives streamed assistant text.
 	OnDelta func(text string)
 	// StreamIdleTimeout bounds silence on the stream (default 180s).
@@ -34,9 +43,104 @@ type AnthropicProvider struct {
 	// turns (see thinkingBindingBeta). The model then re-plans every turn.
 	NoThinkingReplay bool
 
-	effortOmitted     atomic.Bool // the model rejected output_config.effort once; stop sending it
-	bindingControlsNo atomic.Bool // the model rejected thinking.block_binding once; stop sending it
+	effortOmitted     atomic.Bool  // the model rejected output_config.effort once; stop sending it
+	bindingControlsNo atomic.Bool  // the model rejected thinking.block_binding once; stop sending it
+	temperatureNo     atomic.Bool  // the model rejected temperature once; stop sending it
+	maxTokensCap      atomic.Int64 // the model's output limit, learned from a rejected max_tokens
+
+	// retryDelay overrides the delay before retrying a failed attempt (tests).
+	retryDelay func(attempt int) time.Duration
 }
+
+// anthropicDefaultMaxTokens is the output budget soma asks for when none is configured. Thinking
+// is on by default on current models and is billed inside max_tokens, so a small budget is used
+// up by reasoning before the tool call being written is complete (one arena turn spent 14,400
+// tokens against the former 16,384 limit). The budget is a ceiling, not a target: the model does
+// not see it and unused tokens cost nothing. Requests stream, so a long response cannot time out.
+const anthropicDefaultMaxTokens = 64000
+
+// anthropicLegacyOutputLimits are the models whose output limit is below the default budget.
+// Matched by substring, first match wins.
+var anthropicLegacyOutputLimits = []struct {
+	match string
+	limit int
+}{
+	{"claude-3-7", 64000},
+	{"claude-3-5", 8192},
+	{"claude-3-", 4096},
+	{"claude-opus-4-0", 32000},
+	{"claude-opus-4-1", 32000},
+	{"claude-opus-4-2", 32000}, // claude-opus-4-20250514
+}
+
+// maxTokensFor is the output budget for a request: the configured value, or the default lowered
+// to what a known older model accepts; either way never above a limit learned from a rejection.
+func (p *AnthropicProvider) maxTokensFor(model string) int {
+	n := p.MaxTokens
+	if n <= 0 {
+		n = anthropicDefaultMaxTokens
+		m := strings.ToLower(model)
+		for _, l := range anthropicLegacyOutputLimits {
+			if strings.Contains(m, l.match) {
+				if l.limit < n {
+					n = l.limit
+				}
+				break
+			}
+		}
+	}
+	if limit := int(p.maxTokensCap.Load()); limit > 0 && limit < n {
+		n = limit
+	}
+	return n
+}
+
+var maxTokensLimitRE = regexp.MustCompile(`>\s*(\d+)`)
+
+// rejectedMaxTokensLimit reads the model's output limit out of a 400 that refused max_tokens
+// ("max_tokens: 64000 > 32000, which is the maximum allowed number of output tokens for ...").
+// Zero means the body is not such a rejection, or there is nothing lower left to try.
+func rejectedMaxTokensLimit(lowerBody []byte, sent int) int {
+	if !bytes.Contains(lowerBody, []byte("max_tokens")) || !bytes.Contains(lowerBody, []byte("maximum")) {
+		return 0
+	}
+	if m := maxTokensLimitRE.FindSubmatch(lowerBody); m != nil {
+		if n, err := strconv.Atoi(string(m[1])); err == nil && n > 0 && n < sent {
+			return n
+		}
+	}
+	// The limit is not stated in a form we know: step down to a budget older models accept.
+	for _, n := range []int{32000, 8192, 4096} {
+		if n < sent {
+			return n
+		}
+	}
+	return 0
+}
+
+// anthropicTakesEffort reports whether a model is known to accept output_config.effort. The
+// models listed reject it with a 400; anything else is assumed to take it, and a rejection is
+// still handled at request time. Knowing in advance saves a failed call per process, which a
+// metered run counts against its call budget.
+func anthropicTakesEffort(model string) bool {
+	m := strings.ToLower(model)
+	for _, old := range []string{"claude-3-", "claude-haiku-4-5", "claude-sonnet-4-5", "claude-sonnet-4-0", "claude-sonnet-4-2",
+		"claude-opus-4-0", "claude-opus-4-1", "claude-opus-4-2"} {
+		if strings.Contains(m, old) {
+			return false
+		}
+	}
+	return true
+}
+
+// Retry limits for one Generate call. A model call is idempotent, and a run that gives up on a
+// transient failure loses all the work done so far, so these are sized to ride out the usual
+// short disturbances: an overloaded (529) spell, a dropped connection, a per-minute rate limit.
+const (
+	anthropicMaxAttempts      = 6 // tries per call for transport errors and 5xx (backoff totals ~12s)
+	anthropicMaxStreamRetries = 2 // a response that broke off part-way is paid for: retry it sparingly
+	anthropicRateLimitWait    = 60 * time.Second
+)
 
 // thinkingBindingBeta lets a request ask the API to drop, instead of rejecting, thinking blocks
 // whose earlier conversation has changed. Current models sign each thinking block against the
@@ -50,9 +154,13 @@ const thinkingBindingBeta = "thinking-binding-controls-2026-08-01"
 // (low, medium, high, xhigh, max). Thinking cannot be turned off on current models, so soma's
 // two lowest settings both become "low". An empty result means "send nothing".
 func anthropicEffort(explicit string) string {
-	switch e := effectiveReasoningEffort(explicit); e {
-	case "":
-		return ""
+	return AnthropicEffortLevel(effectiveReasoningEffort(explicit))
+}
+
+// AnthropicEffortLevel is the Messages API effort level sent for one of soma's effort settings
+// ("" when nothing is sent). Reports that compare harnesses use it to state what was really asked.
+func AnthropicEffortLevel(setting string) string {
+	switch e := strings.ToLower(strings.TrimSpace(setting)); e {
 	case "minimal", "none", "low":
 		return "low"
 	case "medium", "high", "xhigh", "max":
@@ -67,12 +175,17 @@ func NewAnthropicProvider(baseURL, apiKey string) *AnthropicProvider {
 	if strings.TrimSpace(baseURL) == "" {
 		baseURL = "https://api.anthropic.com/v1"
 	}
-	return &AnthropicProvider{
+	p := &AnthropicProvider{
 		BaseURL:    strings.TrimRight(baseURL, "/"),
 		APIKey:     apiKey,
-		MaxTokens:  16384,
 		HTTPClient: &http.Client{Transport: providerTransport()},
 	}
+	// SOMA_THINKING_REPLAY=0 turns thinking replay off, for comparing the two configurations.
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("SOMA_THINKING_REPLAY"))) {
+	case "0", "false", "off", "no":
+		p.NoThinkingReplay = true
+	}
+	return p
 }
 
 const anthropicVersion = "2023-06-01"
@@ -218,14 +331,12 @@ func parseDataURI(u string) (mime, data string, ok bool) {
 
 // Generate implements ModelProvider.
 func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (*GenerateResponse, error) {
-	maxToks := p.MaxTokens
-	if maxToks <= 0 {
-		maxToks = 16384
-	}
 	// build assembles the request. replay sends earlier thinking blocks back verbatim; controls
 	// asks the API to drop blocks it can no longer accept instead of failing the request.
-	var controlsSent bool
+	var controlsSent, temperatureSent bool
+	var maxToks int
 	build := func(replay, controls bool) ([]byte, error) {
+		maxToks = p.maxTokensFor(req.ModelID)
 		system, msgs, replayed := toAnthropicMessages(buildMessages(req.Frame, false, replay))
 		if len(msgs) == 0 {
 			msgs = []map[string]any{{"role": "user", "content": []map[string]any{{"type": "text", "text": "Continue."}}}}
@@ -238,12 +349,15 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 			"tools":      anthropicTools(),
 			"stream":     true,
 		}
-		if t, ok := configuredTemperature(); ok {
+		// Current models reject sampling parameters; one that does gets a retry without it.
+		temperatureSent = false
+		if t, ok := configuredTemperature(); ok && !p.temperatureNo.Load() {
 			payload["temperature"] = t
+			temperatureSent = true
 		}
 		// Thinking is adaptive (and on by default) on current models; effort is the control for
 		// how much the model thinks and writes. Models without the setting get one retry without it.
-		if effort := anthropicEffort(p.ReasoningEffort); effort != "" && !p.effortOmitted.Load() {
+		if effort := anthropicEffort(p.ReasoningEffort); effort != "" && !p.effortOmitted.Load() && anthropicTakesEffort(req.ModelID) {
 			payload["output_config"] = map[string]any{"effort": effort}
 		}
 		controlsSent = replayed && controls
@@ -261,8 +375,17 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 	if client == nil {
 		client = http.DefaultClient
 	}
+	delay := p.retryDelay
+	if delay == nil {
+		delay = backoff
+	}
+	rateBudget := p.MaxRateLimitWait
+	if rateBudget <= 0 {
+		rateBudget = anthropicRateLimitWait
+	}
 	start := time.Now()
-	waitedInline := false
+	var rateWaited time.Duration
+	streamRetries := 0
 	for attempt := 1; ; attempt++ {
 		hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, p.BaseURL+"/messages", bytes.NewReader(body))
 		if err != nil {
@@ -279,8 +402,8 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			if attempt < 3 {
-				if sErr := sleepWithContext(ctx, backoff(attempt)); sErr != nil {
+			if attempt < anthropicMaxAttempts {
+				if sErr := sleepWithContext(ctx, delay(attempt)); sErr != nil {
 					return nil, sErr
 				}
 				continue
@@ -288,9 +411,19 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 			return nil, &TransientError{AccountID: req.AccountID, Err: err}
 		}
 		if resp.StatusCode == http.StatusOK {
-			gen, sErr := p.readStream(ctx, resp.Body, req)
+			gen, sErr := p.readStream(ctx, resp.Body, req, maxToks)
 			_ = resp.Body.Close()
 			if sErr != nil {
+				// A stream that broke off (connection lost, went silent, "overloaded" part-way) is
+				// asked for again: failing here would end the run and discard everything it did.
+				var broken *TransientError
+				if errors.As(sErr, &broken) && ctx.Err() == nil && streamRetries < anthropicMaxStreamRetries && attempt < anthropicMaxAttempts {
+					streamRetries++
+					if wErr := sleepWithContext(ctx, delay(attempt)); wErr != nil {
+						return nil, wErr
+					}
+					continue
+				}
 				return nil, sErr
 			}
 			gen.LatencyMS = time.Since(start).Milliseconds()
@@ -310,6 +443,13 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 				bytes.Contains(lower, []byte(thinkingBindingBeta)) || bytes.Contains(lower, []byte("anthropic-beta"))):
 				p.bindingControlsNo.Store(true)
 				retry = true
+			case rejectedMaxTokensLimit(lower, maxToks) > 0:
+				// An older model with a smaller output limit than the budget asked for.
+				p.maxTokensCap.Store(int64(rejectedMaxTokensLimit(lower, maxToks)))
+				retry = true
+			case temperatureSent && bytes.Contains(lower, []byte("temperature")):
+				p.temperatureNo.Store(true)
+				retry = true
 			case !p.effortOmitted.Load() && (bytes.Contains(lower, []byte("effort")) || bytes.Contains(lower, []byte("output_config"))):
 				p.effortOmitted.Store(true)
 				retry = true
@@ -324,18 +464,29 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 		}
 		switch {
 		case resp.StatusCode == http.StatusTooManyRequests:
+			// Waiting out a per-minute limit is far cheaper than suspending the branch (or, with a
+			// single account, ending the run). A limit that asks for longer than the budget left
+			// is a quota problem: report it and let the kernel fail over or suspend.
 			ra := parseRetryAfter(resp.Header.Get("Retry-After"))
-			if !waitedInline && ra <= 10*time.Second {
-				waitedInline = true
+			if rateWaited+ra <= rateBudget {
+				rateWaited += ra
 				if sErr := sleepWithContext(ctx, ra); sErr != nil {
 					return nil, sErr
 				}
+				attempt--
 				continue
 			}
 			return nil, &RateLimitError{AccountID: req.AccountID, RetryAfter: ra, Err: fmt.Errorf("anthropic 429: %s", strings.TrimSpace(string(errBody)))}
 		case resp.StatusCode >= 500: // includes 529 overloaded
-			if attempt < 3 {
-				if sErr := sleepWithContext(ctx, backoff(attempt)); sErr != nil {
+			if attempt < anthropicMaxAttempts {
+				wait := delay(attempt)
+				// Honour a short Retry-After when the API sends one with the error.
+				if h := resp.Header.Get("Retry-After"); h != "" {
+					if ra := parseRetryAfter(h); ra > wait && ra <= 20*time.Second {
+						wait = ra
+					}
+				}
+				if sErr := sleepWithContext(ctx, wait); sErr != nil {
 					return nil, sErr
 				}
 				continue
@@ -347,8 +498,95 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 	}
 }
 
+// DescribeImage shows one image to the model and returns what it says about it (ImageDescriber).
+// Every current Claude model reads images, so vision_analyze needs no separate vision endpoint.
+// It is a single short request outside the run's conversation: no tools, no history, and the
+// image is never added to the prompt that later turns pay for.
+func (p *AnthropicProvider) DescribeImage(ctx context.Context, modelID, mimeType string, data []byte, prompt string) (string, error) {
+	maxToks := 4096 // room for the model's thinking as well as a description
+	if limit := p.maxTokensFor(modelID); limit < maxToks {
+		maxToks = limit
+	}
+	payload := map[string]any{
+		"model":      modelID,
+		"max_tokens": maxToks,
+		"messages": []map[string]any{{"role": "user", "content": []map[string]any{
+			{"type": "image", "source": map[string]any{"type": "base64", "media_type": mimeType, "data": base64.StdEncoding.EncodeToString(data)}},
+			{"type": "text", "text": prompt},
+		}}},
+	}
+	if !p.effortOmitted.Load() && anthropicTakesEffort(modelID) {
+		payload["output_config"] = map[string]any{"effort": "low"}
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	client := p.HTTPClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	delay := p.retryDelay
+	if delay == nil {
+		delay = backoff
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	for attempt := 1; ; attempt++ {
+		hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, p.BaseURL+"/messages", bytes.NewReader(body))
+		if err != nil {
+			return "", err
+		}
+		hreq.Header.Set("content-type", "application/json")
+		hreq.Header.Set("anthropic-version", anthropicVersion)
+		hreq.Header.Set("x-api-key", p.APIKey)
+		resp, err := client.Do(hreq)
+		var raw []byte
+		status := 0
+		if err == nil {
+			raw, err = io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+			_ = resp.Body.Close()
+			status = resp.StatusCode
+		}
+		if err != nil || status == http.StatusTooManyRequests || status >= 500 {
+			if ctx.Err() == nil && attempt < 3 {
+				if sErr := sleepWithContext(ctx, delay(attempt)); sErr != nil {
+					return "", sErr
+				}
+				continue
+			}
+			if err != nil {
+				return "", err
+			}
+		}
+		if status != http.StatusOK {
+			return "", fmt.Errorf("anthropic HTTP %d: %s", status, strings.TrimSpace(string(raw)))
+		}
+		var parsed struct {
+			StopReason string `json:"stop_reason"`
+			Content    []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+		}
+		if err := json.Unmarshal(raw, &parsed); err != nil {
+			return "", fmt.Errorf("decode image description: %w", err)
+		}
+		if parsed.StopReason == "refusal" {
+			return "", errors.New("the model declined to describe this image")
+		}
+		var text strings.Builder
+		for _, b := range parsed.Content {
+			if b.Type == "text" {
+				text.WriteString(b.Text)
+			}
+		}
+		return strings.TrimSpace(text.String()), nil
+	}
+}
+
 // readStream assembles a streamed Messages response.
-func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req GenerateRequest) (*GenerateResponse, error) {
+func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req GenerateRequest, maxTokens int) (*GenerateResponse, error) {
 	type block struct {
 		kind string
 		id   string
@@ -367,6 +605,10 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 	}
 	lines := make(chan string)
 	errc := make(chan error, 1)
+	// done releases the reader when this function returns early (idle timeout, stream error), so
+	// it does not stay blocked on a line nobody will take.
+	done := make(chan struct{})
+	defer close(done)
 	go func() {
 		sc := bufio.NewScanner(r)
 		sc.Buffer(make([]byte, 0, 64*1024), 16<<20)
@@ -375,19 +617,24 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 			case lines <- sc.Text():
 			case <-ctx.Done():
 				return
+			case <-done:
+				return
 			}
 		}
 		errc <- sc.Err()
 		close(lines)
 	}()
 	stopReason := ""
+	idleTimer := time.NewTimer(idle)
+	defer idleTimer.Stop()
 	for {
 		var line string
 		var ok bool
+		idleTimer.Reset(idle)
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(idle):
+		case <-idleTimer.C:
 			return nil, &TransientError{AccountID: req.AccountID, Err: fmt.Errorf("anthropic stream idle for %s", idle)}
 		case line, ok = <-lines:
 		}
@@ -478,10 +725,32 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 				gen.OutputTokens = ev.Usage.OutputTokens
 			}
 		case "error":
-			if ev.Error.Type == "overloaded_error" {
+			// Server-side trouble reported after the 200 is as retryable as the same status up front.
+			switch ev.Error.Type {
+			case "overloaded_error":
 				return nil, &TransientError{AccountID: req.AccountID, StatusCode: 529, Err: errors.New(ev.Error.Message)}
+			case "api_error", "timeout_error":
+				return nil, &TransientError{AccountID: req.AccountID, StatusCode: 500, Err: fmt.Errorf("%s: %s", ev.Error.Type, ev.Error.Message)}
 			}
 			return nil, fmt.Errorf("anthropic stream error %s: %s", ev.Error.Type, ev.Error.Message)
+		}
+	}
+	if stopReason == "" {
+		// The stream ended without the event that closes a message: the connection was cut
+		// part-way. What arrived is incomplete and must not be acted on.
+		return nil, &TransientError{AccountID: req.AccountID, Err: errors.New("anthropic stream ended before the message was complete")}
+	}
+	cutOffMidCall := false
+	if stopReason == "max_tokens" {
+		// The output budget ran out. A tool call that was still being written has incomplete
+		// arguments; running it would fail (or, worse, write half a file). Drop it.
+		for n := len(blocks); n > 0; n = len(blocks) {
+			last := blocks[n-1]
+			if last.kind != "tool_use" || json.Valid([]byte(strings.TrimSpace(last.json.String()))) {
+				break
+			}
+			blocks = blocks[:n-1]
+			cutOffMidCall = true
 		}
 	}
 	var text strings.Builder
@@ -526,8 +795,11 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 		// treating the empty reply as "done" would end the run as if it had succeeded.
 		return nil, errors.New("anthropic: the model declined this request (stop_reason=refusal)")
 	}
-	if len(calls) == 0 && strings.TrimSpace(text.String()) == "" && stopReason == "max_tokens" {
-		return nil, &OutputTruncatedError{MaxTokens: p.MaxTokens}
+	if len(calls) == 0 && stopReason == "max_tokens" && (cutOffMidCall || strings.TrimSpace(text.String()) == "") {
+		// Nothing usable was produced: no complete tool call, and any text was only the lead-in
+		// to the call that was cut off, not a final answer. The executor tells the model and
+		// asks again.
+		return nil, &OutputTruncatedError{MaxTokens: maxTokens}
 	}
 	return finishGenerateResponse(gen, req, text.String(), "", calls), nil
 }

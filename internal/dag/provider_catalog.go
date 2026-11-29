@@ -54,7 +54,7 @@ var hermesProviderCatalog = []ProviderPreset{
 		BaseURL:      "https://api.anthropic.com/v1",
 		EnvVar:       "ANTHROPIC_API_KEY",
 		AltEnvVar:    "ANTHROPIC_TOKEN",
-		DefaultModel: "claude-sonnet-4-20250514",
+		DefaultModel: "claude-opus-5-5",
 		RequiresKey:  true,
 	},
 	{
@@ -344,10 +344,10 @@ var curatedModelsByProvider = map[string][]string{
 		"qwen/qwen3-235b-a22b",
 	},
 	"anthropic": {
-		"claude-sonnet-4-20250514",
-		"claude-opus-4-20250514",
-		"claude-3-7-sonnet-20250219",
-		"claude-3-5-haiku-20241022",
+		"claude-opus-5-5",
+		"claude-sonnet-5-5",
+		"claude-haiku-5-5",
+		"claude-fable-5-2",
 	},
 	"openai": {
 		"gpt-4o",

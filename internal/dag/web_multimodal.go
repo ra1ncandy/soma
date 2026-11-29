@@ -364,6 +364,25 @@ func ExecuteVisionAnalyze(
 	client *http.Client,
 	visionBaseURL, apiKey, modelID, workspaceDir, relImagePath, prompt string,
 ) (ToolOutput, error) {
+	return executeVisionAnalyze(ctx, client, visionBaseURL, apiKey, modelID, workspaceDir, relImagePath, prompt, nil)
+}
+
+// DescribeImageFunc answers a prompt about one image with the run's own model.
+type DescribeImageFunc func(ctx context.Context, mimeType string, data []byte, prompt string) (string, error)
+
+// maxInlineImageBytes is the largest image handed to the run's own model (provider request limits
+// are a few megabytes per image once base64-encoded).
+const maxInlineImageBytes = 3 << 20
+
+// executeVisionAnalyze is ExecuteVisionAnalyze with a fallback: when no dedicated vision endpoint
+// is configured, describe (the run's own model, if it can see images) looks at the picture.
+// Without either, the tool can only report the file's format and size.
+func executeVisionAnalyze(
+	ctx context.Context,
+	client *http.Client,
+	visionBaseURL, apiKey, modelID, workspaceDir, relImagePath, prompt string,
+	describe DescribeImageFunc,
+) (ToolOutput, error) {
 	raw, err := wsReadFile(workspaceDir, relImagePath)
 	if err != nil {
 		return ToolOutput{}, err
@@ -409,9 +428,31 @@ func ExecuteVisionAnalyze(
 	}
 
 	if visionBaseURL == "" {
+		status := "local structural image inspection complete (set SOMA_VISION_URL for remote VLM captioning)"
+		switch {
+		case describe == nil:
+		case format != "png" && format != "jpeg" && format != "jpg" && format != "gif" && format != "webp":
+			status = "only the file's format and size could be read: the model accepts PNG, JPEG, GIF and WebP images (convert it first to have it looked at)"
+		case len(raw) > maxInlineImageBytes:
+			status = fmt.Sprintf("only the file's format and size could be read: the image is larger than %d MB (scale it down first to have it looked at)", maxInlineImageBytes>>20)
+		default:
+			analysis, dErr := describe(ctx, mimeType, raw, prompt)
+			if dErr == nil && strings.TrimSpace(analysis) != "" {
+				return ToolOutput{
+					NameHint:  "vision_analyze.txt",
+					Content:   []byte(fmt.Sprintf("%s\nanalysis:\n%s", metaHeader, strings.TrimSpace(analysis))),
+					TrustTier: "untrusted_external",
+				}, nil
+			}
+			if dErr == nil {
+				dErr = errors.New("the model returned no description")
+			}
+			// Say plainly that nobody looked at the picture, so the model does not report on it.
+			status = "the image was NOT looked at (" + dErr.Error() + "); only its format and size are known"
+		}
 		return ToolOutput{
 			NameHint:  "vision_analyze.txt",
-			Content:   []byte(fmt.Sprintf("%s\nprompt: %s\nstatus: local structural image inspection complete (set SOMA_VISION_URL for remote VLM captioning)", metaHeader, prompt)),
+			Content:   []byte(fmt.Sprintf("%s\nprompt: %s\nstatus: %s", metaHeader, prompt, status)),
 			TrustTier: "untrusted_external",
 		}, nil
 	}
