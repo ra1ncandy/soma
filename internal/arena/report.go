@@ -11,9 +11,11 @@ import (
 
 // Summary aggregates one contestant's measured results.
 type Summary struct {
-	Contestant  string  `json:"contestant"`
-	Version     string  `json:"version"`
-	Attempts    int     `json:"attempts"`
+	Contestant string `json:"contestant"`
+	Version    string `json:"version"`
+	Attempts   int    `json:"attempts"`
+	// Void counts attempts in which the contestant never reached the model; they are not in Attempts.
+	Void        int     `json:"void_attempts,omitempty"`
 	Passed      int     `json:"passed"`
 	PassRate    float64 `json:"pass_rate"`
 	CILow       float64 `json:"ci95_low"`
@@ -90,6 +92,9 @@ func summarizeCategories(results []Result) []CategorySummary {
 	walls := map[key][]float64{}
 	cats := map[string]bool{}
 	for _, r := range results {
+		if r.Void {
+			continue
+		}
 		cat := r.Category
 		if cat == "" {
 			cat = "uncategorised"
@@ -138,6 +143,9 @@ func compare(results []Result) *HeadToHead {
 	var order []string
 	for _, r := range results {
 		names[r.Contestant] = true
+		if r.Void {
+			continue
+		}
 		if by[r.Task] == nil {
 			by[r.Task] = map[string]*cell{}
 			order = append(order, r.Task)
@@ -263,9 +271,14 @@ func Summarize(results []Result, versions map[string]string) []Summary {
 	}
 	var out []Summary
 	for name, rs := range by {
-		s := Summary{Contestant: name, Version: versions[name], Attempts: len(rs)}
+		s := Summary{Contestant: name, Version: versions[name]}
 		var calls, toks, wall []float64
 		for _, r := range rs {
+			if r.Void {
+				s.Void++
+				continue
+			}
+			s.Attempts++
 			if r.Passed {
 				s.Passed++
 			}
@@ -274,7 +287,9 @@ func Summarize(results []Result, versions map[string]string) []Summary {
 			wall = append(wall, r.WallSec)
 			s.TotalCost += r.Usage.CostUSD
 		}
-		s.PassRate = float64(s.Passed) / float64(s.Attempts)
+		if s.Attempts > 0 {
+			s.PassRate = float64(s.Passed) / float64(s.Attempts)
+		}
 		s.CILow, s.CIHigh = wilson(s.Passed, s.Attempts)
 		s.MedianCalls, s.MedianTok, s.MedianWall = median(calls), median(toks), median(wall)
 		out = append(out, s)
@@ -342,6 +357,9 @@ func (r Report) Markdown() string {
 		note := x.ExitError
 		if x.TimedOut {
 			note = "timed out"
+		}
+		if x.Void {
+			note = "void: never reached the model"
 		}
 		if len(note) > 60 {
 			note = note[:57] + "..."

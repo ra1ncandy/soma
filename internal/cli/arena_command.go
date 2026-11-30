@@ -179,6 +179,23 @@ func newArenaCmd() *cobra.Command {
 				}
 			}
 			rep.Analyze()
+			voids, retried := map[string]int{}, map[string]int{}
+			for _, res := range results {
+				if res.Void {
+					voids[res.Contestant]++
+				} else if res.StartupRetries > 0 {
+					retried[res.Contestant]++
+				}
+			}
+			if len(voids)+len(retried) > 0 {
+				var parts []string
+				for _, c := range cs {
+					if n, m := retried[c.Name()], voids[c.Name()]; n+m > 0 {
+						parts = append(parts, fmt.Sprintf("%s: %d attempt(s) succeeded in starting on a retry, %d stayed void", c.Name(), n, m))
+					}
+				}
+				rep.Notes = append(rep.Notes, "An attempt in which a contestant exited without making any model call (it failed to start: for example Hermes' per-attempt home could not fetch its dependencies) says nothing about the agent. For every contestant such an attempt is made again in a fresh workspace, up to three times with pauses; one that still never reaches the model is marked void and is not counted as a pass or a failure. "+strings.Join(parts, "; ")+".")
+			}
 			if packTasks > 0 {
 				rep.Notes = append(rep.Notes, fmt.Sprintf("%d task(s) come from task packs: plain-file tasks whose grader was checked beforehand to reject the starting workspace and accept a held-out reference solution (`soma arena validate`). Tasks named ex-* are Exercism practice exercises (MIT licence): the exercise's instructions and stub, graded with the exercise's own test suite, which contestants are given a copy of; the grader restores the original tests before running them.", packTasks))
 			}

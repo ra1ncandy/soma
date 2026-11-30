@@ -483,6 +483,12 @@ type Result struct {
 	WallSec    float64 `json:"wall_seconds"`
 	ExitError  string  `json:"exit_error,omitempty"`
 	TimedOut   bool    `json:"timed_out,omitempty"`
+	// Void: the contestant never made a model call, even after retries (it could not start).
+	// Void attempts are reported but not counted as passes or failures.
+	Void bool `json:"void,omitempty"`
+	// StartupRetries is how many times the attempt was made again because the contestant had
+	// not reached the model.
+	StartupRetries int `json:"startup_retries,omitempty"`
 }
 
 // Runner executes a task set for every contestant.
@@ -634,8 +640,70 @@ func (r *Runner) Run(ctx context.Context) ([]Result, error) {
 	return results, nil
 }
 
+// startupRetryWaits are the pauses before each retry of an attempt in which the contestant never
+// reached the model. Start-up failures have come in bursts lasting minutes (a dependency fetch
+// timing out), so the waits grow.
+var startupRetryWaits = []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute}
+
 // attempt runs one contestant on one task, metered through lane.
+//
+// An attempt in which the contestant made no model call at all did not test the contestant: it
+// failed to start (Hermes' per-attempt home could not fetch its dependencies, its gateway did not
+// come up). The same rule covers every contestant: such an attempt is made again, in a fresh
+// workspace, after a pause; if the contestant still has not reached the model after the last
+// retry, the attempt is recorded as void and left out of the pass rates.
 func (r *Runner) attempt(ctx context.Context, lane *Proxy, c Contestant, task Task, rep int) (Result, error) {
+	for try := 0; ; try++ {
+		res, err := r.attemptOnce(ctx, lane, c, task, rep)
+		var prepErr *prepareError
+		switch {
+		case errors.As(err, &prepErr):
+			// The contestant could not be started at all: same treatment as a zero-call attempt.
+			res = Result{Task: task.ID, Category: task.Category, Contestant: c.Name(), Repeat: rep, ExitError: err.Error()}
+		case err != nil:
+			return res, err
+		}
+		reached := res.Usage.Calls > 0 || res.Usage.Refused > 0
+		res.StartupRetries = try
+		if reached || ctx.Err() != nil || r.Proxy.CapReached() {
+			return res, nil
+		}
+		if try >= len(startupRetryWaits) {
+			res.Void, res.Passed = true, false
+			return res, nil
+		}
+		if r.Log != nil {
+			r.Log(fmt.Sprintf("%s/%s #%d made no model call (%s); retrying in %s", c.Name(), task.ID, rep, firstLine(res.ExitError), startupRetryWaits[try]))
+		}
+		select {
+		case <-time.After(startupRetryWaits[try]):
+		case <-ctx.Done():
+			return res, nil
+		}
+	}
+}
+
+// prepareError marks a failure of a contestant's untimed setup.
+type prepareError struct{ err error }
+
+func (e *prepareError) Error() string { return e.err.Error() }
+func (e *prepareError) Unwrap() error { return e.err }
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if s == "" {
+		return "exited normally"
+	}
+	if len(s) > 80 {
+		s = s[:80]
+	}
+	return s
+}
+
+func (r *Runner) attemptOnce(ctx context.Context, lane *Proxy, c Contestant, task Task, rep int) (Result, error) {
 	cfg := r.Config
 	cfg.ProxyBaseURL = lane.BaseURL()
 	dir, err := os.MkdirTemp("", "arena-"+task.ID+"-")
@@ -651,7 +719,10 @@ func (r *Runner) attempt(ctx context.Context, lane *Proxy, c Contestant, task Ta
 		lane.BeginWarmup()
 		prepared, cleanup, err := p.Prepare(ctx, cfg, task, dir)
 		if err != nil {
-			return Result{}, fmt.Errorf("prepare %s: %w", c.Name(), err)
+			if ctx.Err() != nil {
+				return Result{}, ctx.Err()
+			}
+			return Result{}, &prepareError{fmt.Errorf("prepare %s: %w", c.Name(), err)}
 		}
 		defer cleanup()
 		run = prepared

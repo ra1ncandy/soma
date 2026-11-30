@@ -2,6 +2,7 @@ package arena
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -125,6 +126,63 @@ func TestRunnerResumeSkipsRecordedAttempts(t *testing.T) {
 	}
 	if results[0].GraderOut != "kept" || results[0].Passed || results[3].GraderOut != "kept" || results[1].Contestant != "b" || results[1].Usage.Calls != 1 {
 		t.Fatalf("results %+v", results)
+	}
+}
+
+// flakyStart fails to reach the model on its first `fails` runs of each task.
+type flakyStart struct {
+	fails int
+	seen  map[string]int
+}
+
+func (c *flakyStart) Name() string    { return "flaky" }
+func (c *flakyStart) Version() string { return "test" }
+func (c *flakyStart) Run(ctx context.Context, cfg RunConfig, task Task, dir string) (string, error) {
+	c.seen[task.ID]++
+	if c.seen[task.ID] <= c.fails {
+		return "could not start", errors.New("exit status 2")
+	}
+	return callingContestant{"flaky", func(Task) int { return 1 }}.Run(ctx, cfg, task, dir)
+}
+
+// A contestant that never reached the model is tried again; if it never does, the attempt is
+// void and counts neither as a pass nor as a failure.
+func TestRunnerRetriesAttemptsThatNeverReachedTheModel(t *testing.T) {
+	old := startupRetryWaits
+	startupRetryWaits = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	defer func() { startupRetryWaits = old }()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":1}}`)
+	}))
+	defer up.Close()
+	p, err := NewProxy(up.URL+"/v1", "k", Price{Input: 1, Output: 1}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	done := func(_ context.Context, dir string) (bool, string) {
+		_, err := os.Stat(filepath.Join(dir, "done.txt"))
+		return err == nil, ""
+	}
+	run := func(fails int) Result {
+		r := &Runner{Proxy: p, Config: RunConfig{Model: "m"}, Tasks: []Task{{ID: fmt.Sprintf("t%d", fails), MaxCalls: 5, GradeFunc: done}},
+			Contestants: []Contestant{&flakyStart{fails: fails, seen: map[string]int{}}}}
+		results, err := r.Run(context.Background())
+		if err != nil || len(results) != 1 {
+			t.Fatalf("run: %v, %d results", err, len(results))
+		}
+		return results[0]
+	}
+	if res := run(2); res.Void || !res.Passed || res.StartupRetries != 2 || res.Usage.Calls != 1 {
+		t.Fatalf("recovered attempt = %+v", res)
+	}
+	res := run(10)
+	if !res.Void || res.Passed || res.StartupRetries != 3 {
+		t.Fatalf("attempt that never started = %+v", res)
+	}
+	s := Summarize([]Result{res, {Contestant: "flaky", Task: "x", Passed: true}}, nil)
+	if len(s) != 1 || s[0].Attempts != 1 || s[0].Passed != 1 || s[0].Void != 1 {
+		t.Fatalf("summary counts a void attempt: %+v", s)
 	}
 }
 
