@@ -231,9 +231,12 @@ type Executor struct {
 	CompletionGuard bool
 	// ToolSet restricts the tools offered to the model (definitions, Layer 0 syscall list and the
 	// kernel prompt's tool sentence) to these names; nil offers every tool. See WorkOrderTools.
-	ToolSet             []string
-	SystemPrompt        string
-	MaxLayer1Memories   int
+	ToolSet           []string
+	SystemPrompt      string
+	MaxLayer1Memories int
+	// MemoryPolicy tunes which memories enter Layer 1 (see memory.Select). The zero value is the
+	// default gate; MaxTotal is always taken from MaxLayer1Memories.
+	MemoryPolicy        memory.SelectPolicy
 	AccountIDs          []string
 	AllowFailover       bool
 	EnforceStallBreaker bool
@@ -947,12 +950,13 @@ func (e *Executor) ExecuteBranch(ctx context.Context, branchID string, maxTurns 
 		turnProfile := e.Profile
 		turnProfile.EpochTokenCeiling = epochCeilingFor(e.Profile.EpochTokenCeiling, modelInfo, haveModelInfo)
 		if compiler.NeedsRollover(frame, turnProfile) && len(l2) > 0 {
-			activeMem, graveyard, memErr := e.loadMemoryAndGraveyard(ctx, run.ID)
+			activeMem, graveyard, memSel, memErr := e.loadMemoryAndGraveyard(ctx, run.ID)
 			if memErr == nil {
 				baseIn := e.buildEpochInput(run, activeMem, graveyard)
 				nextSnap, skeleton := compiler.Rollover(snap, l2, activeMem, graveyard, baseIn)
 				nextSnapID, saveErr := e.persistEpochSnapshot(ctx, run.ID, branch.ID, nextSnap)
 				if saveErr == nil {
+					e.recordExposures(ctx, run.ID, branch.ID, nextSnapID, nextSnap.Epoch, memSel)
 					snap = nextSnap
 					snapID = nextSnapID
 					l2 = skeleton
@@ -2043,7 +2047,7 @@ func (e *Executor) commitRecoveredAction(
 
 func (e *Executor) loadOrInitEpochState(ctx context.Context, run store.Run, branch store.Branch) (compiler.EpochSnapshot, string, []compiler.LogEntry, []compiler.LogEntry, int, error) {
 	if branch.HeadStepID == "" {
-		activeMem, graveyard, err := e.loadMemoryAndGraveyard(ctx, run.ID)
+		activeMem, graveyard, memSel, err := e.loadMemoryAndGraveyard(ctx, run.ID)
 		if err != nil {
 			return compiler.EpochSnapshot{}, "", nil, nil, 1, err
 		}
@@ -2052,6 +2056,7 @@ func (e *Executor) loadOrInitEpochState(ctx context.Context, run store.Run, bran
 		if err != nil {
 			return compiler.EpochSnapshot{}, "", nil, nil, 1, err
 		}
+		e.recordExposures(ctx, run.ID, branch.ID, snapID, snap.Epoch, memSel)
 		return snap, snapID, nil, nil, 1, nil
 	}
 
@@ -2113,7 +2118,7 @@ func (e *Executor) loadOrInitEpochState(ctx context.Context, run store.Run, bran
 
 	// On a freshly forked branch, roll over cleanly into Epoch N+1 if active memory or Graveyard changed.
 	if branch.ForkedFromStepID != "" && branch.HeadStepID == branch.ForkedFromStepID {
-		activeMem, graveyard, memErr := e.loadMemoryAndGraveyard(ctx, run.ID)
+		activeMem, graveyard, memSel, memErr := e.loadMemoryAndGraveyard(ctx, run.ID)
 		if memErr != nil {
 			return compiler.EpochSnapshot{}, "", nil, nil, 1, memErr
 		}
@@ -2125,6 +2130,7 @@ func (e *Executor) loadOrInitEpochState(ctx context.Context, run store.Run, bran
 			if saveErr != nil {
 				return compiler.EpochSnapshot{}, "", nil, nil, 1, saveErr
 			}
+			e.recordExposures(ctx, run.ID, branch.ID, nextSnapID, nextSnap.Epoch, memSel)
 			return nextSnap, nextSnapID, skeleton, skeleton, headStep.TurnIndex + 1, nil
 		}
 	}
@@ -2167,7 +2173,7 @@ func (e *Executor) rolloverWithHandoff(
 	turnIndex int,
 	fromAccountID, toAccountID string,
 ) (compiler.EpochSnapshot, string, []compiler.LogEntry, error) {
-	activeMem, graveyard, err := e.loadMemoryAndGraveyard(ctx, run.ID)
+	activeMem, graveyard, memSel, err := e.loadMemoryAndGraveyard(ctx, run.ID)
 	if err != nil {
 		return compiler.EpochSnapshot{}, "", nil, err
 	}
@@ -2202,6 +2208,7 @@ func (e *Executor) rolloverWithHandoff(
 	if err != nil {
 		return compiler.EpochSnapshot{}, "", nil, err
 	}
+	e.recordExposures(ctx, run.ID, branch.ID, nextSnapID, nextSnap.Epoch, memSel)
 	return nextSnap, nextSnapID, skeleton, nil
 }
 
@@ -2219,62 +2226,92 @@ func WorkspaceScopeKey(workspacePath string) string {
 	return "workspace:" + hex.EncodeToString(sum[:6])
 }
 
-func (e *Executor) loadMemoryAndGraveyard(ctx context.Context, runID string) ([]compiler.MemoryEntry, []compiler.GraveyardEntry, error) {
+// loadMemoryAndGraveyard chooses what an epoch's frozen Layer 1 holds: the memories that belong
+// in a prompt for this run's goal (memory.Select: standing rules and preferences, plus facts that
+// are about the goal) and the Graveyard. The third result is the selection with its scores, for
+// recordExposures once the snapshot is stored.
+func (e *Executor) loadMemoryAndGraveyard(ctx context.Context, runID string) ([]compiler.MemoryEntry, []compiler.GraveyardEntry, []memory.Selected, error) {
 	scopes := []string{"global", "workspace", "repo:" + runID}
-	if run, rErr := e.Store.GetRun(ctx, runID); rErr == nil && strings.TrimSpace(run.WorkspacePath) != "" {
-		scopes = append(scopes, WorkspaceScopeKey(run.WorkspacePath))
-	}
-	nodes, err := e.Store.ListActiveMemoryByScopes(ctx, scopes, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	var mem []compiler.MemoryEntry
-	var grave []compiler.GraveyardEntry
-	for _, n := range nodes {
-		if n.Kind == "negative_path" {
-			approach, reason := parseGraveyardContent(n.Content)
-			grave = append(grave, compiler.GraveyardEntry{
-				ID:                n.ID,
-				SignatureHash:     n.SignatureHash,
-				AttemptedApproach: approach,
-				FailureReason:     reason,
-				EvidencePageID:    n.EvidencePageID,
-			})
-		} else {
-			mem = append(mem, compiler.MemoryEntry{
-				ID:      n.ID,
-				Scope:   n.Scope,
-				Kind:    n.Kind,
-				Content: n.Content,
-			})
+	var goal string
+	if run, rErr := e.Store.GetRun(ctx, runID); rErr == nil {
+		goal = run.GoalSpec
+		if strings.TrimSpace(run.WorkspacePath) != "" {
+			scopes = append(scopes, WorkspaceScopeKey(run.WorkspacePath))
 		}
+	}
+	graveNodes, err := e.Store.ListActiveMemoryByScopes(ctx, scopes, []string{"negative_path"})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var grave []compiler.GraveyardEntry
+	for _, n := range graveNodes {
+		approach, reason := parseGraveyardContent(n.Content)
+		grave = append(grave, compiler.GraveyardEntry{
+			ID:                n.ID,
+			SignatureHash:     n.SignatureHash,
+			AttemptedApproach: approach,
+			FailureReason:     reason,
+			EvidencePageID:    n.EvidencePageID,
+		})
 	}
 
-	// Epoch-Pinned Hybrid Retrieval: when active memory exceeds MaxLayer1Memories, rank against the Run's
-	// GoalSpec using Hybrid BM25 + Matryoshka int8 Vector RRF and freeze top-K for the entire epoch.
-	maxMem := e.MaxLayer1Memories
-	if maxMem > 0 && len(mem) > maxMem && e.Memory != nil {
-		var goal string
-		if run, rErr := e.Store.GetRun(ctx, runID); rErr == nil {
-			goal = run.GoalSpec
+	var selected []memory.Selected
+	if e.Memory != nil {
+		policy := memory.PolicyFromEnv(e.MemoryPolicy)
+		policy.MaxTotal = e.MaxLayer1Memories
+		if selected, err = e.Memory.Select(ctx, scopes, goal, policy); err != nil {
+			return nil, nil, nil, err
 		}
-		if strings.TrimSpace(goal) != "" {
-			hits, sErr := e.Memory.Search(ctx, scopes, []string{"rule", "fact", "preference"}, goal, maxMem)
-			if sErr == nil && len(hits) > 0 {
-				selected := make([]compiler.MemoryEntry, 0, len(hits))
-				for _, h := range hits {
-					selected = append(selected, compiler.MemoryEntry{
-						ID:      h.Node.ID,
-						Scope:   h.Node.Scope,
-						Kind:    h.Node.Kind,
-						Content: h.Node.Content,
-					})
-				}
-				mem = selected
+	} else {
+		// No memory service to score with: every active memory, as before the gate existed.
+		nodes, lErr := e.Store.ListActiveMemoryByScopes(ctx, scopes, nil)
+		if lErr != nil {
+			return nil, nil, nil, lErr
+		}
+		for _, n := range nodes {
+			if n.Kind != "negative_path" {
+				selected = append(selected, memory.Selected{Node: n})
 			}
 		}
 	}
-	return mem, grave, nil
+	mem := make([]compiler.MemoryEntry, 0, len(selected))
+	for _, sel := range selected {
+		mem = append(mem, compiler.MemoryEntry{
+			ID:      sel.Node.ID,
+			Scope:   sel.Node.Scope,
+			Kind:    sel.Node.Kind,
+			Content: sel.Node.Content,
+		})
+	}
+	if len(mem) == 0 {
+		mem = nil
+	}
+	return mem, grave, selected, nil
+}
+
+// recordExposures notes which memories snapshot snapID put in the prompt (RFC-0003 §4.5), so a
+// later phase can compare outcomes of runs that saw a memory with runs that did not. It is
+// evidence only: a failure to record never fails the run.
+func (e *Executor) recordExposures(ctx context.Context, runID, branchID, snapID string, epoch int, selected []memory.Selected) {
+	if snapID == "" || len(selected) == 0 {
+		return
+	}
+	rows := make([]store.MemoryExposure, 0, len(selected))
+	for i, sel := range selected {
+		rows = append(rows, store.MemoryExposure{
+			SnapshotID: snapID,
+			MemoryID:   sel.Node.ID,
+			RunID:      runID,
+			BranchID:   branchID,
+			Epoch:      epoch,
+			Arm:        "exposed",
+			Kind:       sel.Node.Kind,
+			Rank:       i + 1,
+			Cosine:     sel.Cosine,
+			BM25:       sel.BM25,
+		})
+	}
+	_ = e.Store.RecordMemoryExposures(ctx, rows)
 }
 
 func parseGraveyardContent(content string) (string, string) {

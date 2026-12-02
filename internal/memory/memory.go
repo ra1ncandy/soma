@@ -218,6 +218,14 @@ func (s *Service) Search(ctx context.Context, scopes, kinds []string, query stri
 	if err != nil || len(nodes) == 0 {
 		return nil, err
 	}
+	return s.searchNodes(ctx, nodes, query, topK)
+}
+
+// searchNodes ranks the given nodes against query (see Search).
+func (s *Service) searchNodes(ctx context.Context, nodes []store.MemoryNode, query string, topK int) ([]SearchResult, error) {
+	if len(nodes) == 0 {
+		return nil, nil
+	}
 	if topK <= 0 || topK > len(nodes) {
 		topK = len(nodes)
 	}

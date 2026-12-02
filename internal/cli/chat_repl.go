@@ -163,6 +163,7 @@ func (c *chatSession) command(ctx context.Context, line string) bool {
 			fmt.Fprintf(c.out, "apply failed: %v (conflicts: %v)\n", err, rep.Conflicts)
 			break
 		}
+		_ = workspace.RecordApplied(ctx, c.st, br, store.OutcomeSourceREPL, br.Status, rep)
 		fmt.Fprintf(c.out, "applied: +%d ~%d -%d (3-way merged %d)\n", len(rep.AddedFiles), len(rep.ModifiedFiles), len(rep.DeletedFiles), len(rep.ThreeWayMerged))
 	case "/status":
 		if c.branchID == "" {

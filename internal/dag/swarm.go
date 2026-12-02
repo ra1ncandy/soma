@@ -383,6 +383,7 @@ func (c *SwarmCoordinator) cloneWorkerExecutor(task SwarmTask, mode SwarmMode) *
 		Profile:             base.Profile,
 		SystemPrompt:        base.SystemPrompt,
 		MaxLayer1Memories:   base.MaxLayer1Memories,
+		MemoryPolicy:        base.MemoryPolicy,
 		AccountIDs:          accs,
 		AllowFailover:       true,
 		EnforceStallBreaker: mode == SwarmModeCompetitive || base.EnforceStallBreaker,

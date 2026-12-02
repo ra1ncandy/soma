@@ -223,6 +223,7 @@ func (e *Executor) RunGUISubagent(ctx context.Context, runID, parentBranchID, mo
 		Store:               e.Store,
 		VM:                  e.VM,
 		Memory:              e.Memory,
+		MemoryPolicy:        e.MemoryPolicy,
 		Blackboard:          e.Blackboard,
 		Workspace:           e.Workspace,
 		Scheduler:           e.Scheduler,

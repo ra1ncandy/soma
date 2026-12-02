@@ -177,6 +177,7 @@ func (e *Executor) RunDelegatedTasks(ctx context.Context, call ToolCall, tasks [
 				ToolSet:             e.ToolSet,
 				SystemPrompt:        delegateSystemPrompt(t, !childLT.AllowSandboxNetwork),
 				MaxLayer1Memories:   e.MaxLayer1Memories,
+				MemoryPolicy:        e.MemoryPolicy,
 				AccountIDs:          append([]string(nil), e.AccountIDs...),
 				AllowFailover:       e.AllowFailover,
 				EnforceStallBreaker: true,

@@ -1709,6 +1709,7 @@ func (s *Server) handleBranchApply(w http.ResponseWriter, r *http.Request, branc
 		writeJSON(w, status, map[string]any{"error": err.Error(), "report": rep})
 		return
 	}
+	_ = workspace.RecordApplied(r.Context(), s.store, br, store.OutcomeSourceWeb, br.Status, rep)
 	s.notify()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "report": rep})
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/ra1ncandy/soma/internal/sandbox"
 	"github.com/ra1ncandy/soma/internal/store"
 	"github.com/ra1ncandy/soma/internal/vmem"
+	"github.com/ra1ncandy/soma/internal/workspace"
 )
 
 func attachSessionMCP(ctx context.Context, wsDir string, enableBrowser, enableDesktop bool, tools *dag.LocalToolRunner) (*mcp.Manager, error) {
@@ -163,6 +164,9 @@ func newAskCmd() *cobra.Command {
 						fmt.Fprintf(os.Stderr, "warning: changes were NOT applied to %s: %v\n  branch workspace kept at %s\n", absWS, applyErr, br.WorkspaceDir)
 					case status != dag.StatusCompleted && len(rep.AddedFiles)+len(rep.ModifiedFiles)+len(rep.DeletedFiles) > 0:
 						fmt.Fprintf(os.Stderr, "note: the run stopped with status %s; its partial changes were applied to %s (rewind with: soma rewind <step_id>)\n", status, absWS)
+					}
+					if applyErr == nil {
+						_ = workspace.RecordApplied(context.WithoutCancel(cmd.Context()), st, br, store.OutcomeSourceAuto, string(status), rep)
 					}
 				}
 			} else if res != nil && status != dag.StatusCompleted {

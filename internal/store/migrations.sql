@@ -273,3 +273,37 @@ CREATE TABLE IF NOT EXISTS embeddings (
 );
 -- (kind, target_id) is a prefix of the primary key; a separate index only slowed writes.
 DROP INDEX IF EXISTS idx_embeddings_kind_target;
+
+-- 13. Proven memory, phase 1 (RFC-0003): what became of a branch's result, and which memories
+-- each epoch's prompt contained. Later phases join the two to measure whether a memory helps.
+CREATE TABLE IF NOT EXISTS run_outcomes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    branch_id TEXT NOT NULL,
+    signal TEXT NOT NULL,
+    source TEXT NOT NULL,
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_run_outcomes_branch ON run_outcomes(branch_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_run_outcomes_run ON run_outcomes(run_id);
+
+-- Keyed by epoch snapshot: a forked branch that keeps its parent's snapshot saw the same
+-- memories, and reaches these rows through its steps' epoch_snapshot_id. memory_id carries no
+-- foreign key so the record survives the memory being deleted.
+CREATE TABLE IF NOT EXISTS memory_exposures (
+    snapshot_id TEXT NOT NULL,
+    memory_id TEXT NOT NULL,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    branch_id TEXT NOT NULL,
+    epoch INTEGER NOT NULL,
+    arm TEXT NOT NULL DEFAULT 'exposed',
+    kind TEXT NOT NULL DEFAULT '',
+    rank INTEGER NOT NULL DEFAULT 0,
+    cosine REAL NOT NULL DEFAULT 0,
+    bm25 REAL NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (snapshot_id, memory_id)
+);
+CREATE INDEX IF NOT EXISTS idx_memory_exposures_memory ON memory_exposures(memory_id);
+CREATE INDEX IF NOT EXISTS idx_memory_exposures_run ON memory_exposures(run_id);
