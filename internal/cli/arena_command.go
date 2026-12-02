@@ -25,7 +25,7 @@ func newArenaCmd() *cobra.Command {
 		capUSD, priceIn, priceCached, priceOut, priceCacheWrite                                    float64
 		keep                                                                                       bool
 		somaEnv                                                                                    []string
-		hermesEffort                                                                               string
+		hermesEffort, serviceTier                                                                  string
 		osworldDir                                                                                 string
 		hermesUncontained                                                                          bool
 		memoryMax                                                                                  string
@@ -96,6 +96,7 @@ func newArenaCmd() *cobra.Command {
 				return err
 			}
 			defer func() { _ = proxy.Close() }()
+			proxy.SetServiceTier(serviceTier)
 			out := cmd.OutOrStdout()
 			// Every result is appended to results.jsonl as it is graded, so an interrupted run
 			// loses nothing it paid for and --resume can pick it up.
@@ -240,6 +241,7 @@ func newArenaCmd() *cobra.Command {
 	run.Flags().Float64Var(&priceCached, "price-cached", 0, "USD per 1M cached input tokens")
 	run.Flags().Float64Var(&priceCacheWrite, "price-cache-write", 0, "USD per 1M tokens written to the cache (default 1.25x --price-in)")
 	run.Flags().Float64Var(&priceOut, "price-out", 0, "USD per 1M output tokens")
+	run.Flags().StringVar(&serviceTier, "service-tier", "", "Add this service_tier to every model request of every contestant (e.g. flex on Amazon Bedrock); set the --price-* flags to that tier's prices")
 	run.Flags().StringVar(&somaBin, "soma-bin", "", "soma binary (default: this binary)")
 	run.Flags().StringArrayVar(&somaEnv, "soma-env", nil, "Extra SOMA_NAME=value setting for the soma contestant (repeatable), for comparing configurations")
 	run.Flags().StringVar(&hermesBin, "hermes-bin", "", "Installed hermes launcher")

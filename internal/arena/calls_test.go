@@ -230,6 +230,21 @@ func TestProxyAnthropicUpstream(t *testing.T) {
 	if !p.AnthropicUpstream() {
 		t.Fatal("api.anthropic.com must select Anthropic mode")
 	}
+	// Claude in Amazon Bedrock serves the same Messages API; other hosts do not.
+	p.upstream.Host = "bedrock-mantle.us-east-1.api.aws"
+	if p.AnthropicUpstream() {
+		t.Fatal("bedrock-mantle's OpenAI-style /v1 path must not select Anthropic mode")
+	}
+	oldPath := p.upstream.Path
+	p.upstream.Path = "/anthropic/v1"
+	if !p.AnthropicUpstream() {
+		t.Fatal("bedrock-mantle's /anthropic path must select Anthropic mode")
+	}
+	p.upstream.Path = oldPath
+	p.upstream.Host = "opencode.ai"
+	if p.AnthropicUpstream() {
+		t.Fatal("an unrelated host must not select Anthropic mode")
+	}
 	p.upstream.Host = strings.TrimPrefix(up.URL, "http://")
 	p.forceAnthropic = true
 

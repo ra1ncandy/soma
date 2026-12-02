@@ -94,7 +94,10 @@ type Proxy struct {
 	inflight int // requests currently being relayed
 	// forceAnthropic selects Anthropic mode for an upstream that is not api.anthropic.com (tests).
 	forceAnthropic bool
-	calls          map[string][]CallRecord
+	// serviceTier, when set, is added as "service_tier" to every model request that does not name
+	// one, so both contestants are billed and served on the same tier (e.g. Bedrock's "flex").
+	serviceTier string
+	calls       map[string][]CallRecord
 
 	ln  net.Listener
 	srv *http.Server
@@ -128,7 +131,7 @@ func (p *Proxy) Fork() (*Proxy, error) {
 	}
 	p.mu.Lock()
 	f := &Proxy{upstream: p.upstream, apiKey: p.apiKey, price: p.price, capUSD: p.capUSD, spend: p.spend,
-		forceAnthropic: p.forceAnthropic, ln: ln, usage: map[string]*Usage{}, calls: map[string][]CallRecord{}}
+		forceAnthropic: p.forceAnthropic, serviceTier: p.serviceTier, ln: ln, usage: map[string]*Usage{}, calls: map[string][]CallRecord{}}
 	p.forks = append(p.forks, f)
 	p.mu.Unlock()
 	f.srv = &http.Server{Handler: f}
@@ -262,6 +265,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "arena: cannot read request body", http.StatusBadRequest)
 			return
 		}
+		body = withServiceTier(body, p.serviceTier)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		r.ContentLength = int64(len(body))
 		rec = summarizeRequest(body)
@@ -397,9 +401,44 @@ func serveAnthropicWarmup(w http.ResponseWriter, model string, stream bool) {
 	event("message_stop", map[string]any{})
 }
 
-// anthropicUpstream reports whether the proxy forwards to Anthropic's own API.
+// SetServiceTier makes the proxy add "service_tier" to model requests that do not name one. Call
+// it before the first Fork.
+func (p *Proxy) SetServiceTier(tier string) { p.serviceTier = strings.TrimSpace(tier) }
+
+// withServiceTier returns the request body with "service_tier" set to tier, unless tier is empty,
+// the body is not a JSON object, or the request already names a tier.
+func withServiceTier(body []byte, tier string) []byte {
+	if tier == "" {
+		return body
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(body, &obj) != nil || obj == nil {
+		return body
+	}
+	if _, set := obj["service_tier"]; set {
+		return body
+	}
+	obj["service_tier"], _ = json.Marshal(tier)
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+// anthropicUpstream reports whether the proxy forwards to an endpoint that speaks the Anthropic
+// Messages API: Anthropic's own, or Claude in Amazon Bedrock (bedrock-mantle), which serves the
+// same request shape under /anthropic/v1 and takes a Bedrock API key in x-api-key. The same
+// Bedrock host serves other vendors' models on an OpenAI-style /v1 path, which is not this mode.
 func (p *Proxy) anthropicUpstream() bool {
-	return p.forceAnthropic || strings.EqualFold(p.upstream.Hostname(), "api.anthropic.com")
+	host := strings.ToLower(p.upstream.Hostname())
+	return p.forceAnthropic || host == "api.anthropic.com" ||
+		(bedrockMantleHost(host) && strings.Contains(p.upstream.Path, "/anthropic"))
+}
+
+// bedrockMantleHost matches bedrock-mantle.<region>.api.aws.
+func bedrockMantleHost(host string) bool {
+	return strings.HasPrefix(host, "bedrock-mantle.") && strings.HasSuffix(host, ".api.aws")
 }
 
 // AnthropicUpstream reports whether contestants must speak the Anthropic Messages protocol.
