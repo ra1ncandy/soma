@@ -1,0 +1,6 @@
+{
+  "id": "ho-build-gitignore-match",
+  "category": "build",
+  "max_calls": 60,
+  "goal": "Build a small command-line tool from scratch. SPEC.md in this directory is the complete specification of `ignorecheck.py`, a checker that decides which paths a .gitignore-style rules file ignores, judging each path from its text alone (rules file as an argument, paths on standard input, one verdict line per path, optional `-v` to name the deciding rule; exact pattern syntax, output format, error messages and exit statuses are defined there). Create `ignorecheck.py` in this directory, standard library only, started as `python3 ignorecheck.py [-v] RULES_FILE`. It will be run against a held-out conformance suite of a few hundred invocations (many rule sets and path lists, the pattern syntax, negations, directory handling, invalid paths, every error exit), and every byte of output and every exit status must match, so follow SPEC.md to the letter. Test it yourself before you finish."
+}

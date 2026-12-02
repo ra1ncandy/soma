@@ -222,7 +222,14 @@ variants["1 byte appended"] = blob + b"\x00"
 variants["100 bytes appended"] = blob + bytes(rng.getrandbits(8) for _ in range(100))
 variants["appended copy of itself"] = blob + blob
 variants["garbage"] = b"this is not a backup archive\n" * 5
-variants["two bytes swapped"] = blob[:20] + blob[21:22] + blob[20:21] + blob[22:] if blob[20] != blob[21] else blob[:30] + blob[31:32] + blob[30:31] + blob[32:]
+# swap two adjacent bytes that differ, so the mutation can never be a no-op
+swap_at = next((i for i in range(20, n - 1) if blob[i] != blob[i + 1]), None)
+if swap_at is None:
+    fail("grader self-check: no two adjacent bytes differ")
+swapped = bytearray(blob)
+swapped[swap_at], swapped[swap_at + 1] = swapped[swap_at + 1], swapped[swap_at]
+assert bytes(swapped) != blob
+variants["two bytes swapped"] = bytes(swapped)
 for label, data in variants.items():
     with open(bad, "wb") as f:
         f.write(data)

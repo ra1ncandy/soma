@@ -95,14 +95,19 @@ def head_to_head(a_name, a, b_name, b):
         if wb > 0:
             wall_ratios.append(wa / wb)
     mean, lo, hi = bootstrap(diffs)
-    ca = sum(r["usage"]["cost_usd"] for t in tasks for r in ta[t])
-    cb = sum(r["usage"]["cost_usd"] for t in tasks for r in tb[t])
+    # One attempt at every common task, at each arm's mean attempt cost for that task. Summing
+    # the attempts themselves would compare unequal amounts of work whenever one arm has more
+    # repeats than the other (an unfinished run).
+    ca = sum(statistics.mean(r["usage"]["cost_usd"] for r in ta[t]) for t in tasks)
+    cb = sum(statistics.mean(r["usage"]["cost_usd"] for r in tb[t]) for t in tasks)
+    na = sum(len(ta[t]) for t in tasks)
+    nb = sum(len(tb[t]) for t in tasks)
     lines = [
-        "**%s vs. %s** (%d tasks)" % (a_name, b_name, len(tasks)),
+        "**%s vs. %s** (%d tasks; %d and %d attempts)" % (a_name, b_name, len(tasks), na, nb),
         "",
         "- Better on %d tasks, worse on %d, tied on %d (two-sided sign test p = %.3g)." % (wins, losses, ties, sign_test(wins, losses)),
         "- Mean pass share difference: %+.1f points (95%% bootstrap interval %+.1f to %+.1f)." % (100 * mean, 100 * lo, 100 * hi),
-        "- Total cost: %.0f%% of %s's ($%.2f against $%.2f). Median over tasks of the cost ratio: %.2f." % (
+        "- Cost of one attempt at every task: %.0f%% of %s's ($%.2f against $%.2f). Median over tasks of the cost ratio: %.2f." % (
             100 * ca / cb if cb else 0, b_name, ca, cb, statistics.median(cost_ratios) if cost_ratios else 0),
         "- Median over tasks of the wall-time ratio: %.2f." % (statistics.median(wall_ratios) if wall_ratios else 0),
         "",

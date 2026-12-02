@@ -1,0 +1,272 @@
+{
+  "busiest_hour": "2024-03-01T12",
+  "days": {
+    "2024-02-27": {
+      "bytes": 3423906,
+      "errors": 9,
+      "requests": 80
+    },
+    "2024-02-28": {
+      "bytes": 3482598,
+      "errors": 24,
+      "requests": 94
+    },
+    "2024-02-29": {
+      "bytes": 4618161,
+      "errors": 23,
+      "requests": 107
+    },
+    "2024-03-01": {
+      "bytes": 3552055,
+      "errors": 20,
+      "requests": 100
+    },
+    "2024-03-02": {
+      "bytes": 89,
+      "errors": 1,
+      "requests": 2
+    }
+  },
+  "lines": 411,
+  "malformed": 28,
+  "requests": 383,
+  "routes": {
+    "DELETE /": {
+      "errors": 2,
+      "p95_ms": 2506,
+      "requests": 6
+    },
+    "DELETE /Api/Users/:id": {
+      "errors": 1,
+      "p95_ms": 2800,
+      "requests": 6
+    },
+    "DELETE /api/items/12ab": {
+      "errors": 2,
+      "p95_ms": 1800,
+      "requests": 5
+    },
+    "DELETE /api/orders/:id": {
+      "errors": 1,
+      "p95_ms": 570,
+      "requests": 2
+    },
+    "DELETE /api/search": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "DELETE /api/users/:id": {
+      "errors": 2,
+      "p95_ms": 3000,
+      "requests": 12
+    },
+    "DELETE /api/users/:id/orders/:id": {
+      "errors": 0,
+      "p95_ms": 2900,
+      "requests": 5
+    },
+    "DELETE /files/:id/download": {
+      "errors": 1,
+      "p95_ms": 663,
+      "requests": 1
+    },
+    "DELETE /login": {
+      "errors": 0,
+      "p95_ms": 632,
+      "requests": 2
+    },
+    "DELETE /static/app.js": {
+      "errors": 0,
+      "p95_ms": 2545,
+      "requests": 4
+    },
+    "GET /": {
+      "errors": 5,
+      "p95_ms": 3000,
+      "requests": 16
+    },
+    "GET /Api/Users/:id": {
+      "errors": 6,
+      "p95_ms": 2774,
+      "requests": 16
+    },
+    "GET /api/items/12ab": {
+      "errors": 3,
+      "p95_ms": 2705,
+      "requests": 12
+    },
+    "GET /api/orders/:id": {
+      "errors": 2,
+      "p95_ms": 2800,
+      "requests": 22
+    },
+    "GET /api/search": {
+      "errors": 2,
+      "p95_ms": 3000,
+      "requests": 17
+    },
+    "GET /api/users/:id": {
+      "errors": 15,
+      "p95_ms": 3000,
+      "requests": 54
+    },
+    "GET /api/users/:id/orders/:id": {
+      "errors": 2,
+      "p95_ms": 2600,
+      "requests": 18
+    },
+    "GET /files/:id/download": {
+      "errors": 5,
+      "p95_ms": 2844,
+      "requests": 21
+    },
+    "GET /health": {
+      "errors": 4,
+      "p95_ms": 2911,
+      "requests": 18
+    },
+    "GET /login": {
+      "errors": 1,
+      "p95_ms": 2707,
+      "requests": 15
+    },
+    "GET /static/app.js": {
+      "errors": 3,
+      "p95_ms": 3000,
+      "requests": 16
+    },
+    "POST /": {
+      "errors": 1,
+      "p95_ms": 2000,
+      "requests": 5
+    },
+    "POST /Api/Users/:id": {
+      "errors": 0,
+      "p95_ms": 2861,
+      "requests": 3
+    },
+    "POST /api/items/12ab": {
+      "errors": 0,
+      "p95_ms": 98,
+      "requests": 1
+    },
+    "POST /api/orders/:id": {
+      "errors": 3,
+      "p95_ms": 2500,
+      "requests": 6
+    },
+    "POST /api/search": {
+      "errors": 0,
+      "p95_ms": 42,
+      "requests": 1
+    },
+    "POST /api/users/:id": {
+      "errors": 6,
+      "p95_ms": 2900,
+      "requests": 17
+    },
+    "POST /api/users/:id/orders/:id": {
+      "errors": 1,
+      "p95_ms": 1553,
+      "requests": 6
+    },
+    "POST /files/:id/download": {
+      "errors": 2,
+      "p95_ms": 2654,
+      "requests": 6
+    },
+    "POST /health": {
+      "errors": 1,
+      "p95_ms": 2848,
+      "requests": 7
+    },
+    "POST /login": {
+      "errors": 0,
+      "p95_ms": 385,
+      "requests": 4
+    },
+    "POST /static/app.js": {
+      "errors": 1,
+      "p95_ms": 2014,
+      "requests": 5
+    },
+    "PUT /": {
+      "errors": 0,
+      "p95_ms": 1181,
+      "requests": 4
+    },
+    "PUT /Api/Users/:id": {
+      "errors": 0,
+      "p95_ms": 2300,
+      "requests": 2
+    },
+    "PUT /api/items/12ab": {
+      "errors": 0,
+      "p95_ms": 3000,
+      "requests": 3
+    },
+    "PUT /api/orders/:id": {
+      "errors": 0,
+      "p95_ms": 1285,
+      "requests": 2
+    },
+    "PUT /api/search": {
+      "errors": 1,
+      "p95_ms": 2200,
+      "requests": 6
+    },
+    "PUT /api/users/:id": {
+      "errors": 2,
+      "p95_ms": 3000,
+      "requests": 17
+    },
+    "PUT /api/users/:id/orders/:id": {
+      "errors": 0,
+      "p95_ms": 3000,
+      "requests": 3
+    },
+    "PUT /files/:id/download": {
+      "errors": 0,
+      "p95_ms": 536,
+      "requests": 3
+    },
+    "PUT /health": {
+      "errors": 0,
+      "p95_ms": 2560,
+      "requests": 4
+    },
+    "PUT /login": {
+      "errors": 2,
+      "p95_ms": 2414,
+      "requests": 5
+    },
+    "PUT /static/app.js": {
+      "errors": 0,
+      "p95_ms": 1700,
+      "requests": 4
+    }
+  },
+  "status_classes": {
+    "1xx": 15,
+    "2xx": 168,
+    "3xx": 29,
+    "4xx": 94,
+    "5xx": 77
+  },
+  "top_clients": [
+    {
+      "client": "192.168.1.3",
+      "requests": 34
+    },
+    {
+      "client": "192.168.1.1",
+      "requests": 24
+    },
+    {
+      "client": "2001:db8::1",
+      "requests": 20
+    }
+  ],
+  "users": 6
+}

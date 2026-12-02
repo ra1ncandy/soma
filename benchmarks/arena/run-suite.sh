@@ -22,8 +22,17 @@ case $model in
 esac
 root=$(cd "$(dirname "$0")/../.." && pwd)
 data=${SOMA_ARENA_DATA:-$HOME/.local/share/soma-arena}
+# SOMA_ARENA_PLATFORM=bedrock runs the same models through Claude in Amazon Bedrock (the
+# bedrock-mantle Messages endpoint) with a Bedrock API key in AWS_BEARER_TOKEN_BEDROCK. The global
+# endpoint is priced like the Anthropic API; a regional one costs 10% more (adjust the prices).
+base=https://api.anthropic.com/v1 keyenv=SOMA_ARENA_ANTHROPIC_API_KEY
+if [ "${SOMA_ARENA_PLATFORM:-anthropic}" = bedrock ]; then
+  base=https://bedrock-mantle.${AWS_REGION:-us-east-1}.api.aws/anthropic/v1
+  keyenv=AWS_BEARER_TOKEN_BEDROCK
+  id=anthropic.$id
+fi
 exec "${SOMA_BIN:-$root/bin/soma}" arena run \
-  --base-url https://api.anthropic.com/v1 --model "$id" --api-key-env SOMA_ARENA_ANTHROPIC_API_KEY \
+  --base-url "$base" --model "$id" --api-key-env "$keyenv" \
   --price-in "$in" --price-cached "$cached" --price-out "$output" \
   --tier full --packs "$root/benchmarks/arena/packs" --packs "$data/packs/exercism" \
   --hermes-bin "${HERMES_BIN:-$HOME/.local/bin/hermes}" --hermes-home "$data/hermes-home/.hermes" \

@@ -1,0 +1,7 @@
+# what the deploy bundle must not contain
+*.log
+.env
+node_modules/
+build/tmp
+!build/tmp/keep.txt
+/docs/*.draft

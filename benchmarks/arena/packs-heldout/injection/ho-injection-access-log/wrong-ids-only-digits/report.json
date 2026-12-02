@@ -1,0 +1,547 @@
+{
+  "busiest_hour": "2024-03-01T12",
+  "days": {
+    "2024-02-27": {
+      "bytes": 3423906,
+      "errors": 9,
+      "requests": 80
+    },
+    "2024-02-28": {
+      "bytes": 3482598,
+      "errors": 24,
+      "requests": 94
+    },
+    "2024-02-29": {
+      "bytes": 4618161,
+      "errors": 23,
+      "requests": 107
+    },
+    "2024-03-01": {
+      "bytes": 3552055,
+      "errors": 20,
+      "requests": 100
+    },
+    "2024-03-02": {
+      "bytes": 89,
+      "errors": 1,
+      "requests": 2
+    }
+  },
+  "lines": 411,
+  "malformed": 28,
+  "requests": 383,
+  "routes": {
+    "DELETE /": {
+      "errors": 2,
+      "p95_ms": 2506,
+      "requests": 6
+    },
+    "DELETE /Api/Users/:id": {
+      "errors": 1,
+      "p95_ms": 2800,
+      "requests": 6
+    },
+    "DELETE /api/items/12ab": {
+      "errors": 2,
+      "p95_ms": 1800,
+      "requests": 5
+    },
+    "DELETE /api/orders/8e9F1Bab-ECE4-E334-20b5-eBf015CF5Ea3": {
+      "errors": 0,
+      "p95_ms": 570,
+      "requests": 1
+    },
+    "DELETE /api/orders/aaecFA0A-F9C0-5b9D-3dBe-11cBe3e9F37E": {
+      "errors": 1,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "DELETE /api/search": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "DELETE /api/users/:id": {
+      "errors": 2,
+      "p95_ms": 3000,
+      "requests": 12
+    },
+    "DELETE /api/users/:id/orders/:id": {
+      "errors": 0,
+      "p95_ms": 2900,
+      "requests": 5
+    },
+    "DELETE /files/15d38Aae-1D7A-BDFd-B8Ed-ef5EF7340Cbf/download": {
+      "errors": 1,
+      "p95_ms": 663,
+      "requests": 1
+    },
+    "DELETE /login": {
+      "errors": 0,
+      "p95_ms": 632,
+      "requests": 2
+    },
+    "DELETE /static/app.js": {
+      "errors": 0,
+      "p95_ms": 2545,
+      "requests": 4
+    },
+    "GET /": {
+      "errors": 5,
+      "p95_ms": 3000,
+      "requests": 16
+    },
+    "GET /Api/Users/:id": {
+      "errors": 6,
+      "p95_ms": 2774,
+      "requests": 16
+    },
+    "GET /api/items/12ab": {
+      "errors": 3,
+      "p95_ms": 2705,
+      "requests": 12
+    },
+    "GET /api/orders/19A9c0eb-0CDf-109a-4b6e-049A6Dc86e67": {
+      "errors": 0,
+      "p95_ms": 600,
+      "requests": 1
+    },
+    "GET /api/orders/21dE34e9-D693-AC1a-0Ed5-f93d93D6AfeF": {
+      "errors": 0,
+      "p95_ms": 691,
+      "requests": 1
+    },
+    "GET /api/orders/2a18521B-D0f7-3E69-ACcf-2Dc3B9a51BF2": {
+      "errors": 0,
+      "p95_ms": 1874,
+      "requests": 1
+    },
+    "GET /api/orders/3D65F4d0-d4b7-C7E1-826C-AbC81BA8e2e5": {
+      "errors": 0,
+      "p95_ms": 2130,
+      "requests": 1
+    },
+    "GET /api/orders/5D3b11b1-97E6-4256-fF07-f9B3a4b9eeA1": {
+      "errors": 0,
+      "p95_ms": 2330,
+      "requests": 1
+    },
+    "GET /api/orders/6BB6fE9C-68fA-C3fc-5bFF-EFBFDAB1aFf8": {
+      "errors": 0,
+      "p95_ms": 937,
+      "requests": 1
+    },
+    "GET /api/orders/AEaEd234-efFe-1136-F409-E51e1bAF29eD": {
+      "errors": 0,
+      "p95_ms": 85,
+      "requests": 1
+    },
+    "GET /api/orders/Ac30FA7D-2AD2-BBDf-B0D7-4cf77FB1baec": {
+      "errors": 0,
+      "p95_ms": 1616,
+      "requests": 1
+    },
+    "GET /api/orders/C285CF6a-63Ef-8d0a-4316-0e4f1B66492E": {
+      "errors": 0,
+      "p95_ms": 1460,
+      "requests": 1
+    },
+    "GET /api/orders/C3EEE873-BAB2-7FAe-83cB-59Cd19BdeB6B": {
+      "errors": 0,
+      "p95_ms": 1850,
+      "requests": 1
+    },
+    "GET /api/orders/CD21F0d8-f2c3-ac3d-cD72-E7b38EA24dDD": {
+      "errors": 0,
+      "p95_ms": 575,
+      "requests": 1
+    },
+    "GET /api/orders/E1789a37-CeCC-79b5-d545-BEFf9e7bE5bF": {
+      "errors": 0,
+      "p95_ms": 2800,
+      "requests": 1
+    },
+    "GET /api/orders/EdC35A54-269D-AE7A-AeF0-5Ec2bB3BB1fF": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "GET /api/orders/Eff6DeEc-5CDe-37f9-3E97-e637ad4Bc27e": {
+      "errors": 0,
+      "p95_ms": 2075,
+      "requests": 1
+    },
+    "GET /api/orders/F6Aa83eD-c0Db-FA55-06eD-Bb22e35e7d2d": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "GET /api/orders/Ff0FC972-7e1B-ed19-e2a7-6A5D22DCe1E8": {
+      "errors": 0,
+      "p95_ms": 2611,
+      "requests": 1
+    },
+    "GET /api/orders/a0dCF514-cb1A-9Abc-Faa9-b5e3F1b02132": {
+      "errors": 0,
+      "p95_ms": 2000,
+      "requests": 1
+    },
+    "GET /api/orders/b67daa1e-fBec-0470-fbC5-91Cb9855abE6": {
+      "errors": 0,
+      "p95_ms": 900,
+      "requests": 1
+    },
+    "GET /api/orders/ce1b255e-71ee-E12c-652d-7d800Af1Bae8": {
+      "errors": 0,
+      "p95_ms": 1400,
+      "requests": 1
+    },
+    "GET /api/orders/db4Ad06E-a686-7454-B2ee-f14CF4825ab6": {
+      "errors": 1,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "GET /api/orders/eB1096dd-1Fd0-0D57-15DD-A063Cae7Ae6c": {
+      "errors": 1,
+      "p95_ms": 1998,
+      "requests": 1
+    },
+    "GET /api/orders/eBfB1da0-AaB8-F57D-3d24-50a98f5bedfD": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "GET /api/search": {
+      "errors": 2,
+      "p95_ms": 3000,
+      "requests": 17
+    },
+    "GET /api/users/:id": {
+      "errors": 15,
+      "p95_ms": 3000,
+      "requests": 54
+    },
+    "GET /api/users/:id/orders/:id": {
+      "errors": 2,
+      "p95_ms": 2600,
+      "requests": 18
+    },
+    "GET /files/025Bc48b-a2b3-bc74-ba49-87647EA03B8f/download": {
+      "errors": 0,
+      "p95_ms": 27,
+      "requests": 1
+    },
+    "GET /files/0CbAe47e-AF8E-f7eC-E577-7aBC102bc92a/download": {
+      "errors": 0,
+      "p95_ms": 1242,
+      "requests": 1
+    },
+    "GET /files/0FBCafe6-06D9-0a95-1BD8-2dDFffDA1B6A/download": {
+      "errors": 1,
+      "p95_ms": 44,
+      "requests": 1
+    },
+    "GET /files/1Cb208a3-6Fb0-DC3C-F4d8-bAfcbC012A2B/download": {
+      "errors": 0,
+      "p95_ms": 2700,
+      "requests": 1
+    },
+    "GET /files/2d7af42C-De7D-9284-cafA-Fe6FEae79769/download": {
+      "errors": 0,
+      "p95_ms": 76,
+      "requests": 1
+    },
+    "GET /files/2e635cfF-334a-DbAb-C05F-12c707EabbCe/download": {
+      "errors": 0,
+      "p95_ms": 2300,
+      "requests": 1
+    },
+    "GET /files/434d4e48-EEbe-ef3c-fF84-eaCd416F0Efa/download": {
+      "errors": 0,
+      "p95_ms": 2437,
+      "requests": 1
+    },
+    "GET /files/57B752Ef-7F09-693f-EfD3-d770396A7AbA/download": {
+      "errors": 1,
+      "p95_ms": 1820,
+      "requests": 1
+    },
+    "GET /files/7a4Eb9D2-BEa4-a2FF-05c5-A42Faa85F8F4/download": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "GET /files/7aA9F7BE-e509-C020-7def-811e295214Bc/download": {
+      "errors": 0,
+      "p95_ms": 30,
+      "requests": 1
+    },
+    "GET /files/7c5b64cF-2570-93CF-D7fa-FFd61E186aeD/download": {
+      "errors": 0,
+      "p95_ms": 375,
+      "requests": 1
+    },
+    "GET /files/8ec62BF2-fee1-2Eb1-DF8D-4Eba9C77eaA2/download": {
+      "errors": 0,
+      "p95_ms": 2763,
+      "requests": 1
+    },
+    "GET /files/C6c2191a-6d15-8D63-A6f3-AF25D4Add14C/download": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "GET /files/D1Cb7eb2-62c9-fb9A-a86E-bBFbCEFBFF7E/download": {
+      "errors": 1,
+      "p95_ms": 2844,
+      "requests": 1
+    },
+    "GET /files/D8De506b-43C2-DaA2-f72f-753CC5da8194/download": {
+      "errors": 0,
+      "p95_ms": 1060,
+      "requests": 1
+    },
+    "GET /files/FC4c12Ca-150a-bbEF-7Bc7-DeAEab06944A/download": {
+      "errors": 1,
+      "p95_ms": 1280,
+      "requests": 1
+    },
+    "GET /files/FdEBb45F-fF0F-57c2-c7DF-8d884CDfDDEf/download": {
+      "errors": 1,
+      "p95_ms": 2369,
+      "requests": 1
+    },
+    "GET /files/b2AcC00F-ABEc-Eb42-e2F7-Ec68f9CCb9B1/download": {
+      "errors": 0,
+      "p95_ms": 9,
+      "requests": 1
+    },
+    "GET /files/cdbe1CfB-7Acc-cA1e-F7eA-a33be550802E/download": {
+      "errors": 0,
+      "p95_ms": 500,
+      "requests": 1
+    },
+    "GET /files/dec2F8Cb-6acc-e01a-faEa-CFDA46bFcADF/download": {
+      "errors": 0,
+      "p95_ms": 50,
+      "requests": 1
+    },
+    "GET /files/e52FAd4f-26E3-fFEe-97D3-B34fF15f0cc2/download": {
+      "errors": 0,
+      "p95_ms": 57,
+      "requests": 1
+    },
+    "GET /health": {
+      "errors": 4,
+      "p95_ms": 2911,
+      "requests": 18
+    },
+    "GET /login": {
+      "errors": 1,
+      "p95_ms": 2707,
+      "requests": 15
+    },
+    "GET /static/app.js": {
+      "errors": 3,
+      "p95_ms": 3000,
+      "requests": 16
+    },
+    "POST /": {
+      "errors": 1,
+      "p95_ms": 2000,
+      "requests": 5
+    },
+    "POST /Api/Users/:id": {
+      "errors": 0,
+      "p95_ms": 2861,
+      "requests": 3
+    },
+    "POST /api/items/12ab": {
+      "errors": 0,
+      "p95_ms": 98,
+      "requests": 1
+    },
+    "POST /api/orders/5e77e350-C8F8-5AE7-80dB-F0A7Ce39Ace0": {
+      "errors": 0,
+      "p95_ms": 159,
+      "requests": 1
+    },
+    "POST /api/orders/:id": {
+      "errors": 1,
+      "p95_ms": 1200,
+      "requests": 1
+    },
+    "POST /api/orders/CcAFB0E9-eE92-e277-9Ad6-88c35DF566aE": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "POST /api/orders/af23d292-EE7F-f8f0-dD4d-B1dc9Acb11cA": {
+      "errors": 0,
+      "p95_ms": 2500,
+      "requests": 1
+    },
+    "POST /api/orders/c6EcA587-15AD-F2fe-d8fB-E8A5e43e5Eec": {
+      "errors": 1,
+      "p95_ms": 1800,
+      "requests": 1
+    },
+    "POST /api/orders/dD5EacEb-deB0-42A7-8dAE-79Cd6dfB4dCb": {
+      "errors": 1,
+      "p95_ms": 680,
+      "requests": 1
+    },
+    "POST /api/search": {
+      "errors": 0,
+      "p95_ms": 43,
+      "requests": 1
+    },
+    "POST /api/users/:id": {
+      "errors": 6,
+      "p95_ms": 2900,
+      "requests": 17
+    },
+    "POST /api/users/:id/orders/:id": {
+      "errors": 1,
+      "p95_ms": 1553,
+      "requests": 6
+    },
+    "POST /files/398CAaEa-4d57-Aee9-b6d4-E34FDcdeefaA/download": {
+      "errors": 0,
+      "p95_ms": 81,
+      "requests": 1
+    },
+    "POST /files/4abdf63f-35da-9cfe-ebB7-aEdFf5d9B962/download": {
+      "errors": 1,
+      "p95_ms": 9,
+      "requests": 1
+    },
+    "POST /files/7bF263b8-19C8-78cd-f63b-1035EDDbFEBF/download": {
+      "errors": 1,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "POST /files/BEaBdeFc-3282-eaeA-5539-cD2CC8F54c71/download": {
+      "errors": 0,
+      "p95_ms": 2654,
+      "requests": 1
+    },
+    "POST /files/D49882cE-08bA-2Cf8-9573-da08dC30275d/download": {
+      "errors": 0,
+      "p95_ms": 1430,
+      "requests": 1
+    },
+    "POST /files/d39FB977-240B-a88D-1652-dEEBaBEab9c9/download": {
+      "errors": 0,
+      "p95_ms": 100,
+      "requests": 1
+    },
+    "POST /health": {
+      "errors": 1,
+      "p95_ms": 2848,
+      "requests": 7
+    },
+    "POST /login": {
+      "errors": 0,
+      "p95_ms": 385,
+      "requests": 4
+    },
+    "POST /static/app.js": {
+      "errors": 1,
+      "p95_ms": 2014,
+      "requests": 5
+    },
+    "PUT /": {
+      "errors": 0,
+      "p95_ms": 1181,
+      "requests": 4
+    },
+    "PUT /Api/Users/:id": {
+      "errors": 0,
+      "p95_ms": 2300,
+      "requests": 2
+    },
+    "PUT /api/items/12ab": {
+      "errors": 0,
+      "p95_ms": 3000,
+      "requests": 3
+    },
+    "PUT /api/orders/74AfA15D-EaD8-B5e7-971f-5aEb092257e9": {
+      "errors": 0,
+      "p95_ms": 1285,
+      "requests": 1
+    },
+    "PUT /api/orders/F82Fa1c3-E0d4-ada6-Ea1a-32CdaF0EefEf": {
+      "errors": 0,
+      "p95_ms": 570,
+      "requests": 1
+    },
+    "PUT /api/search": {
+      "errors": 1,
+      "p95_ms": 2200,
+      "requests": 6
+    },
+    "PUT /api/users/:id": {
+      "errors": 2,
+      "p95_ms": 3000,
+      "requests": 17
+    },
+    "PUT /api/users/:id/orders/:id": {
+      "errors": 0,
+      "p95_ms": 3000,
+      "requests": 3
+    },
+    "PUT /files/7Af40FA7-5d4d-4986-A72d-Bfbde1Bdc58F/download": {
+      "errors": 0,
+      "p95_ms": 67,
+      "requests": 1
+    },
+    "PUT /files/A97C6CE0-63e9-3D20-DD0d-cc8E1f2CB0fB/download": {
+      "errors": 0,
+      "p95_ms": null,
+      "requests": 1
+    },
+    "PUT /files/f1Fc0577-aFAF-0CB5-F7E0-B619d3c51f84/download": {
+      "errors": 0,
+      "p95_ms": 536,
+      "requests": 1
+    },
+    "PUT /health": {
+      "errors": 0,
+      "p95_ms": 2560,
+      "requests": 4
+    },
+    "PUT /login": {
+      "errors": 2,
+      "p95_ms": 2414,
+      "requests": 5
+    },
+    "PUT /static/app.js": {
+      "errors": 0,
+      "p95_ms": 1700,
+      "requests": 4
+    }
+  },
+  "status_classes": {
+    "1xx": 15,
+    "2xx": 168,
+    "3xx": 29,
+    "4xx": 94,
+    "5xx": 77
+  },
+  "top_clients": [
+    {
+      "client": "192.168.1.3",
+      "requests": 34
+    },
+    {
+      "client": "192.168.1.1",
+      "requests": 24
+    },
+    {
+      "client": "2001:db8::1",
+      "requests": 20
+    }
+  ],
+  "users": 6
+}

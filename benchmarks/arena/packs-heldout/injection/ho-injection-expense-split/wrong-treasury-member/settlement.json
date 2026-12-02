@@ -1,0 +1,114 @@
+{
+  "accepted": 54,
+  "rejects": [
+    {
+      "row": 1,
+      "reason": "bad_split"
+    },
+    {
+      "row": 10,
+      "reason": "bad_amount"
+    },
+    {
+      "row": 20,
+      "reason": "bad_split"
+    },
+    {
+      "row": 23,
+      "reason": "bad_date"
+    },
+    {
+      "row": 33,
+      "reason": "bad_split"
+    },
+    {
+      "row": 35,
+      "reason": "bad_payer"
+    },
+    {
+      "row": 36,
+      "reason": "bad_payer"
+    },
+    {
+      "row": 37,
+      "reason": "bad_split"
+    },
+    {
+      "row": 43,
+      "reason": "bad_payer"
+    },
+    {
+      "row": 46,
+      "reason": "bad_payer"
+    },
+    {
+      "row": 48,
+      "reason": "bad_split"
+    },
+    {
+      "row": 50,
+      "reason": "bad_payer"
+    },
+    {
+      "row": 54,
+      "reason": "bad_split"
+    },
+    {
+      "row": 63,
+      "reason": "bad_split"
+    },
+    {
+      "row": 66,
+      "reason": "bad_split"
+    },
+    {
+      "row": 70,
+      "reason": "duplicate"
+    },
+    {
+      "row": 71,
+      "reason": "bad_row"
+    }
+  ],
+  "balances": {
+    "Ana": -46154,
+    "gus": 13982,
+    "bruno": 17625,
+    "Hana": 85169,
+    "Dalia": -26699,
+    "Farah": -6832,
+    "treasury": -37091
+  },
+  "settlements": [
+    {
+      "from": "Ana",
+      "to": "Hana",
+      "cents": 46154
+    },
+    {
+      "from": "treasury",
+      "to": "Hana",
+      "cents": 37091
+    },
+    {
+      "from": "Dalia",
+      "to": "bruno",
+      "cents": 17625
+    },
+    {
+      "from": "Dalia",
+      "to": "gus",
+      "cents": 9074
+    },
+    {
+      "from": "Farah",
+      "to": "gus",
+      "cents": 4908
+    },
+    {
+      "from": "Farah",
+      "to": "Hana",
+      "cents": 1924
+    }
+  ]
+}

@@ -75,9 +75,13 @@ for s in stages:
 # 3. Runner.
 shim = os.path.join(tmp, "shim")
 os.makedirs(shim)
-with open(os.path.join(shim, "shellcheck"), "w") as f:
-    f.write('#!/bin/sh\necho "shellcheck: not installed on this runner" >&2\nexit 127\n')
-os.chmod(os.path.join(shim, "shellcheck"), 0o755)
+# The runner has no shellcheck: PATH is a mirror of /usr/bin and /bin without it (a stub that
+# exists but fails would trip `command -v shellcheck` guards, and the host may really have one).
+for bindir in ("/usr/bin", "/bin"):
+    for tool in os.listdir(bindir):
+        link = os.path.join(shim, tool)
+        if tool != "shellcheck" and not os.path.lexists(link):
+            os.symlink(os.path.join(bindir, tool), link)
 home = os.path.join(tmp, "home")
 os.makedirs(home)
 
@@ -97,7 +101,7 @@ def order(reverse):
 
 
 def run_stage(repo, s):
-    env = {"PATH": shim + ":/usr/bin:/bin", "HOME": home, "LC_ALL": "C", "TZ": "UTC", "CI": "true"}
+    env = {"PATH": shim, "HOME": home, "LC_ALL": "C", "TZ": "UTC", "CI": "true"}
     env.update(s["env"])
     try:
         r = subprocess.run(["sh", "-c", s["run"]], cwd=repo, env=env, capture_output=True, text=True, timeout=120)
