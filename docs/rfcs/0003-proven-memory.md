@@ -258,7 +258,7 @@ memory_utility(memory_id, model_family, trials, d_pass, d_cost, exposures, updat
 | Phase | Work | Model cost | Gate to continue |
 |---|---|---|---|
 | **P1** (built, not yet run against a model) | Outcome ledger, apply events, exposure logging, relevance gate with threshold and cap | none | Existing tests; no arena regression |
-| **P2** | Replay-task builder and `replay-task verify` | none | On real history, a useful share of accepted runs yields a discriminating check. If under about a third, the check source in §4.2 needs rethinking before anything else |
+| **P2** (built; gate not met on the one history tried, see §8.1) | Replay-task builder and `replay-task verify` | none | On real history, a useful share of accepted runs yields a discriminating check. If under about a third, the check source in §4.2 needs rethinking before anything else |
 | **P3** | Arena tier `longitudinal`: sequences of related tasks in one repo, store kept between tasks. Baseline by hand: inject the verified earlier solution as a case and compare on/off | small | A hand-picked verified case measurably helps. If it does not, stop: automated admission cannot do better than this |
 | **P4** | `internal/trial`, admission for procedures and cases, per-model utility | budgeted | On the longitudinal tier, admitted memory beats both memory-off and admit-everything |
 | **P5** | Randomized withholding, retirement, anchors, `memory report` | none extra | Retired memories are ones whose removal does not hurt on replay |
@@ -266,6 +266,33 @@ memory_utility(memory_id, model_family, trials, d_pass, d_cost, exposures, updat
 
 P1 is worth doing regardless of the rest: it fixes the missing relevance gate and starts recording
 the data every later phase needs.
+
+### 8.1 What P2 showed on real history
+
+`soma replay-task build --include-unreviewed` on a copy of this checkout's own store (34
+branches, 2026-12-02) built **no** tasks:
+
+| Branches | Reason |
+|---:|---|
+| 16 | the run did not complete |
+| 12 | the run changed no files (browser, desktop and question tasks) |
+| 3 | no recognised test or build passed after the last change |
+| 3 | no workspace checkpoints (runs older than checkpointing) |
+
+Two things follow.
+
+- **This history is not coding work.** Most of it is MCP and desktop tasks. Replay tasks as
+  designed only exist for runs that change files and run a test. The gate has to be tried on a
+  project used for coding before it says anything about the design.
+- **Models hide their own test results.** In the runs that did test, the commands look like
+  `python3 -m unittest ... 2>&1 | tail -4; echo "exit: $?"; ls -la`. The shell's exit status is
+  then the last command's, so a recorded `exit_code=0` says nothing about the tests. The
+  attestation (`dag.Attest`) reports such a run as `ran`, never `checked`, and no task is built
+  from it. Getting usable checks out of ordinary runs needs the model to stop masking exit
+  status (a kernel prompt rule, to be measured on the arena) or soma to run the check itself.
+
+The check a task uses comes from the same record that produces the verification line shown to
+the user (`internal/dag/attest.go`), which is also stored as an `attested` outcome.
 
 ## 9. Risks
 

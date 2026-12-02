@@ -180,6 +180,10 @@ func newAskCmd() *cobra.Command {
 			} else {
 				fmt.Printf("status=%s turns=%d\n", res.Status, res.TurnsExecuted)
 			}
+			// On stderr: stdout is the answer and may be piped.
+			if line := attestationLine(context.WithoutCancel(cmd.Context()), st, brID, res); line != "" {
+				fmt.Fprintln(os.Stderr, "note: "+line)
+			}
 			return nil
 		},
 	}

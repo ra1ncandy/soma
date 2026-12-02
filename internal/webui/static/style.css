@@ -1344,6 +1344,23 @@ html, body {
   color: var(--text-muted);
 }
 
+/* Kernel-computed record of whether a result was checked (not model text). */
+.verify-line {
+  margin-top: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: var(--warn-bg);
+}
+.verify-line.verify-verified,
+.verify-line.verify-checked {
+  background: var(--ok-bg);
+}
+.verify-line.verify-failing {
+  background: var(--err-bg);
+}
+
 .thinking-bar {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

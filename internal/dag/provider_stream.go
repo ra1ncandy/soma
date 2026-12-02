@@ -62,6 +62,11 @@ const streamIdleTimeout = 180 * time.Second
 // errStreamStalled reports a streaming response that stopped delivering data.
 var errStreamStalled = errors.New("model stream stalled")
 
+// chatStreamError is an error event received inside a streaming chat completion.
+type chatStreamError struct{ Type, Code, Message string }
+
+func (e *chatStreamError) Error() string { return "upstream stream error: " + e.Message }
+
 // readChatStream consumes a server-sent-events chat completion stream and assembles the final
 // message. cancel aborts the underlying request; it is invoked when no data arrives for idle.
 func readChatStream(body io.Reader, cancel context.CancelFunc, idle time.Duration, onDelta func(string)) (*chatCompletion, error) {
@@ -119,12 +124,14 @@ func readChatStream(body io.Reader, cancel context.CancelFunc, idle time.Duratio
 					} `json:"choices"`
 					Usage *chatUsage `json:"usage"`
 					Error *struct {
-						Message string `json:"message"`
+						Message string          `json:"message"`
+						Type    string          `json:"type"`
+						Code    json.RawMessage `json:"code"`
 					} `json:"error"`
 				}
 				if jErr := json.Unmarshal(data, &chunk); jErr == nil {
 					if chunk.Error != nil && chunk.Error.Message != "" {
-						return nil, fmt.Errorf("upstream stream error: %s", chunk.Error.Message)
+						return nil, &chatStreamError{Type: chunk.Error.Type, Code: strings.Trim(string(chunk.Error.Code), `"`), Message: chunk.Error.Message}
 					}
 					if chunk.Usage != nil {
 						usage = *chunk.Usage

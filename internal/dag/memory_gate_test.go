@@ -129,9 +129,19 @@ func TestAppliedOutcomeIsRecordedAndDeletedWithItsRun(t *testing.T) {
 	if err := workspace.RecordApplied(ctx, st, br, store.OutcomeSourceWeb, br.Status, rep); err != nil {
 		t.Fatalf("RecordApplied: %v", err)
 	}
-	out, err := st.ListOutcomes(ctx, brID)
-	if err != nil || len(out) != 1 {
-		t.Fatalf("ListOutcomes: %+v err=%v", out, err)
+	all, err := st.ListOutcomes(ctx, brID)
+	if err != nil {
+		t.Fatalf("ListOutcomes: %v", err)
+	}
+	// The run itself also left an "attested" outcome when it completed.
+	var out []store.RunOutcome
+	for _, o := range all {
+		if o.Signal == store.OutcomeApplied {
+			out = append(out, o)
+		}
+	}
+	if len(out) != 1 {
+		t.Fatalf("expected one applied outcome, got %+v", all)
 	}
 	o := out[0]
 	if o.Signal != store.OutcomeApplied || o.Source != store.OutcomeSourceWeb || o.RunID != runID ||

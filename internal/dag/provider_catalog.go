@@ -283,7 +283,7 @@ func (f *FallbackProvider) Generate(ctx context.Context, req GenerateRequest) (*
 		lastErr = err
 		var rl *RateLimitError
 		var tr *TransientError
-		if errors.As(err, &rl) || errors.As(err, &tr) {
+		if errors.As(err, &rl) || errors.As(err, &tr) || accountFatalError(err) != nil {
 			continue
 		}
 		return nil, err

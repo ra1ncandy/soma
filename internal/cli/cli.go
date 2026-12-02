@@ -56,6 +56,7 @@ func NewRootCmd() *cobra.Command {
 		newResumeCmd(),
 		newForkCmd(),
 		newReplayCmd(),
+		newReplayTaskCmd(),
 		newReconcileCmd(),
 		newXRayCmd(),
 		newStatusCmd(),
@@ -75,6 +76,8 @@ func NewRootCmd() *cobra.Command {
 		newSwarmCmd(),
 		newHarborRunCmd(),
 		newExportTrajectoriesCmd(),
+		newDoctorCmd(),
+		newBackupCmd(),
 	)
 	return root
 }
@@ -703,6 +706,9 @@ func printBranchResult(w interface{ Write([]byte) (int, error) }, runID, branchI
 	}
 	_, _ = fmt.Fprintf(w, "Run: %s | Branch: %s | Status: %s | Turns: %d | Head: %s\n",
 		runID, branchID, res.Status, res.TurnsExecuted, res.HeadStepID)
+	if res.Attestation != nil && res.Attestation.Line() != "" {
+		_, _ = fmt.Fprintf(w, "Verification: %s — %s\n", res.Attestation.Status, res.Attestation.Summary)
+	}
 	if res.FinalSummary != "" {
 		_, _ = fmt.Fprintf(w, "Summary: %s\n", res.FinalSummary)
 	}

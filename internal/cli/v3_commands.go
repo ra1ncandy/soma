@@ -72,6 +72,7 @@ func newDaemonCmd() *cobra.Command {
 				return err
 			}
 			defer func() { _ = st.Close() }()
+			startAutoBackup(st.SomaDir(), cmd.ErrOrStderr())
 
 			cfg, err := loadDaemonConfig(st, cfgPath)
 			if err != nil {
@@ -604,10 +605,14 @@ func newAccountCmd() *cobra.Command {
 		for _, a := range accounts {
 			cool := "ready"
 			if a.CooldownUntil > nowMs {
-				cool = fmt.Sprintf("cooldown(%ds)", (a.CooldownUntil-nowMs)/1000)
+				cool = fmt.Sprintf("cooldown(%ds, until %s)", (a.CooldownUntil-nowMs)/1000, time.UnixMilli(a.CooldownUntil).Format("2006-01-02 15:04:05"))
 			}
 			fmt.Fprintf(out, "  - %s provider=%s model=%s mode=%s leases=%d/%d spend=$%.2f/$%.2f state=%s\n",
 				a.ID, a.Provider, a.ModelID, a.BillingMode, a.ActiveLeases, a.MaxConcurrent, a.DailySpentUSD, a.DailyBudgetUSD, cool)
+			// Why the account is unavailable (or last failed): the error class and the provider's message.
+			if strings.TrimSpace(a.LastError) != "" {
+				fmt.Fprintf(out, "      last error: %s\n", strings.TrimSpace(a.LastError))
+			}
 		}
 		return nil
 	}

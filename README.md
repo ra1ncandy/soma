@@ -70,6 +70,13 @@ SOMA_API_BASE="https://api.openai.com/v1" SOMA_API_KEY="$OPENAI_API_KEY" SOMA_MO
 - **Provenance Taint (`internal/taint`)**: Zero raw API keys inside sandboxes; *CaMeL*-style run-wide provenance tainting for `untrusted_external` web/MCP reads, egress limits on web fetches and searches once a run is tainted (long or encoded arguments need approval), and *MINJA* anti-poisoning quarantine for learned memories and peer findings. Secretless HTTP/SSH/FS brokers are implemented and tested but not yet reachable from agent runs.
 - **Skills Under Review**: Agent-proposed `SKILL.md` changes are linted and staged; they take effect only after operator approval, with the previous version kept in `.history/`. Project instructions (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.soma/persona.md`) and the skill index are frozen into the prompt each epoch; files matching injection patterns are blocked.
 
+### Honest Results & Recoverable State
+- **Verification line on every result**: when a run that changed files ends, soma states what its own record shows: `verified` (an external oracle passed), `checked` (a recognised test or build exited 0 after the last change), `ran`, `unchecked`, or `failing`. It is computed from the action journal and workspace checkpoints, not written by the model, and it says so when a pipe or a trailing command hid a test's exit status. Shown by `soma ask`, `soma chat`, `soma run` and under the reply in the dashboard.
+- **Provider errors that name the cause**: a rejected key, an empty credit balance, a missing model, a rate limit and an exhausted usage window are told apart, each with what to do about it. Only real rate limits and usage windows put an account in cooldown; `soma account status` shows the reason and when it ends.
+- **`soma doctor`**: read-only health check of the database, blob store, sandbox, accounts, stuck branches, orphaned workspaces and backup age; every warning names the command that fixes it.
+- **Backups**: `soma backup create|list|verify|restore` take a consistent copy of `.soma/` state. `soma web` and `soma daemon` take one a day (`SOMA_AUTO_BACKUP=off` to disable), and one is taken before a schema upgrade. Restore moves the current database aside; it never deletes it.
+- **Replay tasks** (`soma replay-task`): freeze a run you accepted as a task with its starting tree, goal and a check that fails before the change and passes after it. No model calls. See [RFC-0003](docs/rfcs/0003-proven-memory.md).
+
 ### Durable Kernel Core
 - **4-Layer Monotonic Prompt Compiler (`L0`–`L3`)**: Keeps prompt prefixes byte-stable within an epoch for provider-side KV-cache reuse.
 - **Content-Addressed Virtual Memory (`@page_XXXX`)**: Zstd blob spilling with `page_grep`, `page_slice`, and hybrid Code-BM25 + `int8` vector RRF (`page_search`). Vectors are lexical feature hashes by default; configure an embeddings endpoint (`SOMA_EMBED_URL`) for semantic retrieval with 256-dim Matryoshka truncation.
@@ -140,7 +147,24 @@ export SOMA_ARENA_API_KEY=...            # injected by the proxy; agents never s
   --hermes-bin ~/.local/bin/hermes --out arena-results
 ```
 
-No arena results are published in this repository yet.
+### Results so far
+
+One suite has been published: [soma vs. Hermes on Claude 5.5 models](benchmarks/arena/REPORT-claude-suite-2026-12-01.md) (121 tasks, soma build `be9587b`, Hermes Agent v0.23.4, 2026-12-01). In short: **soma is cheaper and faster on every model and does not beat Hermes on pass rate on any of them.**
+
+| Model | soma pass rate | Hermes (as shipped) | Hermes (soma's thinking effort) | soma's cost vs. Hermes as shipped | vs. Hermes at soma's effort |
+|---|---:|---:|---:|---:|---:|
+| Haiku 5.5 | 90.4% (328/363) | 95.0% (345/363) | 94.4% (101/107) | 43% | 61% |
+| Sonnet 5.5 | 96.7% (351/363) | 98.9% (359/363) | 98.0% (301/307) | 47% | 85% |
+| Opus 5.5 | 99.2% (130/131) | 100% (124/124) | 97.2% (106/109) | 45% | 79% |
+
+How to read it:
+
+- The Haiku gap against Hermes as shipped is significant (sign test p = 0.049). The Sonnet gap is not, and Opus passes almost everything for both agents.
+- About half of soma's cost advantage is that it thinks at low effort by default. The matched column sets Hermes to the same effort.
+- The suite ended early when the API credit ran out. Only the Haiku and Sonnet runs against Hermes as shipped are complete at three repeats; the matched and Opus columns rest on one to three repeats.
+- soma has changed since that build (a larger output budget, a completion guard, prompt rules, a trimmed tool list). The effect of those changes on pass rate has not been measured.
+
+The report lists the tasks soma loses, the failure audit and the exact conditions.
 
 ---
 
@@ -152,7 +176,8 @@ No arena results are published in this repository yet.
 | **Workflows & Swarms** | `soma run`, `soma search`, `soma swarm`, `soma fork`, `soma resume` |
 | **Desktop, MCP & Bridges** | `soma desktop`, `soma mcp`, `soma bridge`, `soma daemon`, `soma import-hermes` |
 | **Memory, Skills & Safety** | `soma memory`, `soma consolidate`, `soma skill`, `soma inbox`, `soma reconcile`, `soma oracle`, `soma sandbox` |
-| **Replay & Training Data** | `soma replay`, `soma xray`, `soma shadow`, `soma export-trajectories`, `soma account` |
+| **Health & Backups** | `soma doctor`, `soma backup create\|list\|verify\|restore` |
+| **Replay & Training Data** | `soma replay`, `soma replay-task build\|list\|verify`, `soma xray`, `soma shadow`, `soma export-trajectories`, `soma account` |
 
 Run `soma <command> --help` for flags and examples, or see [Quickstart](#quickstart) for common workflows:
 

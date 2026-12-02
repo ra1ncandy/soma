@@ -137,3 +137,29 @@ func (s *Store) ListMemoryExposures(ctx context.Context, runID string) ([]Memory
 	}
 	return out, rows.Err()
 }
+
+// OutcomeAttested: what the run's own journal shows about whether its result was checked
+// (dag.Attest), recorded by the kernel when a branch completes. Source is OutcomeSourceKernel.
+const (
+	OutcomeAttested     = "attested"
+	OutcomeSourceKernel = "kernel"
+)
+
+// ListBranchActions returns every journal entry of a branch in the order the calls were made.
+func (s *Store) ListBranchActions(ctx context.Context, branchID string) ([]ActionJournalEntry, error) {
+	rows, err := s.reader.QueryContext(ctx,
+		`SELECT `+actionSelectCols+` FROM action_journal WHERE branch_id = ? ORDER BY turn_index ASC, rowid ASC`, branchID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ActionJournalEntry
+	for rows.Next() {
+		e, err := scanAction(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

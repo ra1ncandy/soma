@@ -31,6 +31,7 @@ func newWebCmd() *cobra.Command {
 				return err
 			}
 			defer func() { _ = st.Close() }()
+			startAutoBackup(st.SomaDir(), cmd.ErrOrStderr())
 
 			prov, modelID, pErr := selectOptionalProvider(absDir, useMock)
 			if pErr == nil && modelID != "" {

@@ -862,6 +862,7 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 	var respBytes []byte
 	var statusCode int
 	var retryAfterHeader string
+	var respHeader http.Header
 	var parsed chatCompletion
 	haveParsed := false
 	waitedOnRateLimit := false // wait out at most one short rate limit per call
@@ -907,6 +908,7 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 		}
 		statusCode = resp.StatusCode
 		retryAfterHeader = resp.Header.Get("Retry-After")
+		respHeader = resp.Header.Clone()
 
 		if statusCode == http.StatusOK && strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
 			completion, streamErr := readChatStream(resp.Body, cancelReq, p.StreamIdleTimeout, deltaSink(ctx, p.OnDelta))
@@ -936,7 +938,13 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 				}
 				// A stream that broke part-way is retried once at most: the tokens generated so
 				// far are already paid for, and repeating a multi-minute generation is expensive.
-				tErr := &TransientError{AccountID: req.AccountID, Err: streamErr}
+				var tErr error = &TransientError{AccountID: req.AccountID, Err: streamErr}
+				if classified := classifyChatStreamError(ProviderErrorContext{BaseURL: p.BaseURL, ModelID: req.ModelID, AccountID: req.AccountID}, streamErr); classified != nil {
+					tErr = classified
+					if !errors.As(classified, new(*TransientError)) {
+						return nil, classified // credentials, credit, a rate limit: asking again cannot help
+					}
+				}
 				if attempt < 2 {
 					if sleepErr := sleepWithContext(ctx, backoff(attempt)); sleepErr != nil {
 						return nil, tErr
@@ -992,7 +1000,7 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 			attempt--
 			continue
 		}
-		if statusCode == http.StatusTooManyRequests && attempt < maxAttempts && ctx.Err() == nil {
+		if statusCode == http.StatusTooManyRequests && attempt < maxAttempts && ctx.Err() == nil && ClassifyProviderError(statusCode, respHeader, b).Class == ClassRateLimited {
 			if wait := parseRetryAfter(retryAfterHeader); retryAfterHeader != "" && wait <= maxInlineRateLimitWait && !waitedOnRateLimit {
 				waitedOnRateLimit = true
 				if sleepErr := sleepWithContext(ctx, wait); sleepErr != nil {
@@ -1010,23 +1018,8 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 		break
 	}
 
-	if statusCode == http.StatusTooManyRequests {
-		retryAfter := parseRetryAfter(retryAfterHeader)
-		return nil, &RateLimitError{
-			AccountID:  req.AccountID,
-			RetryAfter: retryAfter,
-			Err:        fmt.Errorf("HTTP 429: %s", string(respBytes)),
-		}
-	}
-	if statusCode >= 500 {
-		return nil, &TransientError{
-			AccountID:  req.AccountID,
-			StatusCode: statusCode,
-			Err:        fmt.Errorf("HTTP %d: %s", statusCode, string(respBytes)),
-		}
-	}
 	if statusCode < 200 || statusCode >= 300 {
-		return nil, fmt.Errorf("upstream HTTP %d: %s", statusCode, string(respBytes))
+		return nil, NewProviderError(ProviderErrorContext{BaseURL: p.BaseURL, ModelID: req.ModelID, AccountID: req.AccountID}, statusCode, respHeader, respBytes)
 	}
 
 	if !haveParsed {

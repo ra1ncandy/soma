@@ -307,3 +307,24 @@ CREATE TABLE IF NOT EXISTS memory_exposures (
 );
 CREATE INDEX IF NOT EXISTS idx_memory_exposures_memory ON memory_exposures(memory_id);
 CREATE INDEX IF NOT EXISTS idx_memory_exposures_run ON memory_exposures(run_id);
+
+-- 14. Proven memory, phase 2 (RFC-0003 §4.2): a frozen task built from an accepted run, which can
+-- be run again and checked without the operator. The trees are checkpoint manifests in the blob
+-- store, kept alive by the source run's checkpoints, so a task is deleted with its run.
+CREATE TABLE IF NOT EXISTS replay_tasks (
+    id TEXT PRIMARY KEY,
+    scope TEXT NOT NULL,
+    source_run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    source_branch_id TEXT NOT NULL UNIQUE,
+    goal TEXT NOT NULL,
+    base_manifest TEXT NOT NULL,
+    accepted_manifest TEXT NOT NULL,
+    check_command TEXT NOT NULL,
+    pinned_json TEXT NOT NULL DEFAULT '[]',
+    acceptance TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'unverified',
+    baseline_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    verified_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_replay_tasks_scope ON replay_tasks(scope, status);

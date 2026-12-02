@@ -405,6 +405,7 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 		rateBudget = anthropicRateLimitWait
 	}
 	start := time.Now()
+	pctx := ProviderErrorContext{BaseURL: p.BaseURL, ModelID: req.ModelID, AccountID: req.AccountID}
 	var rateWaited time.Duration
 	streamRetries := 0
 	for attempt := 1; ; attempt++ {
@@ -484,7 +485,7 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 			}
 		}
 		switch {
-		case resp.StatusCode == http.StatusTooManyRequests:
+		case resp.StatusCode == http.StatusTooManyRequests && ClassifyProviderError(resp.StatusCode, resp.Header, errBody).Class == ClassRateLimited:
 			// Waiting out a per-minute limit is far cheaper than suspending the branch (or, with a
 			// single account, ending the run). A limit that asks for longer than the budget left
 			// is a quota problem: report it and let the kernel fail over or suspend.
@@ -497,7 +498,7 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 				attempt--
 				continue
 			}
-			return nil, &RateLimitError{AccountID: req.AccountID, RetryAfter: ra, Err: fmt.Errorf("anthropic 429: %s", strings.TrimSpace(string(errBody)))}
+			return nil, NewProviderError(pctx, resp.StatusCode, resp.Header, errBody)
 		case resp.StatusCode >= 500: // includes 529 overloaded
 			if attempt < anthropicMaxAttempts {
 				wait := delay(attempt)
@@ -512,9 +513,10 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 				}
 				continue
 			}
-			return nil, &TransientError{AccountID: req.AccountID, StatusCode: resp.StatusCode, Err: fmt.Errorf("anthropic %d: %s", resp.StatusCode, strings.TrimSpace(string(errBody)))}
+			return nil, NewProviderError(pctx, resp.StatusCode, resp.Header, errBody)
 		default:
-			return nil, fmt.Errorf("anthropic HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(errBody)))
+			// Credentials, credit, model, permission, size, an exhausted usage window: say which.
+			return nil, NewProviderError(pctx, resp.StatusCode, resp.Header, errBody)
 		}
 	}
 }
@@ -746,14 +748,14 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 				gen.OutputTokens = ev.Usage.OutputTokens
 			}
 		case "error":
-			// Server-side trouble reported after the 200 is as retryable as the same status up front.
-			switch ev.Error.Type {
-			case "overloaded_error":
-				return nil, &TransientError{AccountID: req.AccountID, StatusCode: 529, Err: errors.New(ev.Error.Message)}
-			case "api_error", "timeout_error":
-				return nil, &TransientError{AccountID: req.AccountID, StatusCode: 500, Err: fmt.Errorf("%s: %s", ev.Error.Type, ev.Error.Message)}
+			// An error reported after the 200 is classified like the same failure up front:
+			// overload and server trouble stay retryable (a *TransientError), a credit, key or
+			// rate-limit error is reported as such.
+			sErr := NewStreamProviderError(ProviderErrorContext{BaseURL: p.BaseURL, ModelID: req.ModelID, AccountID: req.AccountID}, ev.Error.Type, ev.Error.Message)
+			if pe := new(*ProviderError); errors.As(sErr, pe) && (*pe).Class == ClassUnknown {
+				return nil, fmt.Errorf("anthropic stream error %s: %s", ev.Error.Type, trimProviderMessage(ev.Error.Message))
 			}
-			return nil, fmt.Errorf("anthropic stream error %s: %s", ev.Error.Type, ev.Error.Message)
+			return nil, sErr
 		}
 	}
 	if stopReason == "" {

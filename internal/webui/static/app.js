@@ -1283,7 +1283,14 @@
                   })
                 )
               ),
-              primaryText ? renderMarkdownEl(primaryText) : null
+              primaryText ? renderMarkdownEl(primaryText) : null,
+              replyStep.attestation && replyStep.attestation.status !== "no_changes"
+                ? el("div", {
+                    className: `verify-line verify-${replyStep.attestation.status}`,
+                    title: "Computed by soma from the run's own record, not written by the model",
+                    text: `${replyStep.attestation.status} — ${replyStep.attestation.summary}`,
+                  })
+                : null
             )
           );
         }

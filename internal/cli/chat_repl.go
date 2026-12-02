@@ -226,6 +226,11 @@ func (c *chatSession) send(parent context.Context, msg string) {
 	default:
 		fmt.Fprintf(c.out, "\n[%s turns=%d tokens=%d cached=%d]\n", res.Status, res.TurnsExecuted, res.TotalTokens, res.CacheReadToks)
 	}
+	if res.Status == dag.StatusCompleted || res.Status == dag.StatusBudgetExhausted {
+		if line := attestationLine(ctx, c.st, c.branchID, res); line != "" {
+			fmt.Fprintf(c.out, "[%s]\n", line)
+		}
+	}
 }
 
 func oneLineTrunc(s string, n int) string {

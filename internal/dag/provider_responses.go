@@ -161,17 +161,13 @@ func (p *ResponsesProvider) Generate(ctx context.Context, req GenerateRequest) (
 			continue
 		}
 		switch {
-		case resp.StatusCode == http.StatusTooManyRequests:
-			return nil, &RateLimitError{AccountID: req.AccountID, RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")), Err: fmt.Errorf("responses 429: %s", strings.TrimSpace(string(raw)))}
 		case resp.StatusCode >= 500 && attempt < 3:
 			if sErr := sleepWithContext(ctx, backoff(attempt)); sErr != nil {
 				return nil, sErr
 			}
 			continue
-		case resp.StatusCode >= 500:
-			return nil, &TransientError{AccountID: req.AccountID, StatusCode: resp.StatusCode, Err: fmt.Errorf("responses %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))}
 		default:
-			return nil, fmt.Errorf("responses HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+			return nil, NewProviderError(ProviderErrorContext{BaseURL: p.BaseURL, ModelID: req.ModelID, AccountID: req.AccountID}, resp.StatusCode, resp.Header, raw)
 		}
 	}
 	var parsed struct {

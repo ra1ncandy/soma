@@ -67,6 +67,7 @@ func Open(somaDir string) (*Store, error) {
 		_ = blobs.Close()
 		return nil, fmt.Errorf("apply schema upgrades: %w", err)
 	}
+	backupBeforeUpgrade(context.Background(), writer, absDir)
 	if err := applyVersionedMigrations(writer); err != nil {
 		_ = writer.Close()
 		_ = blobs.Close()

@@ -156,20 +156,23 @@ type BranchDTO struct {
 
 // StepDTO represents a human-readable step card in the task timeline.
 type StepDTO struct {
-	ID                string        `json:"id"`
-	StepType          string        `json:"step_type,omitempty"`
-	TurnIndex         int           `json:"turn_index"`
-	Epoch             int           `json:"epoch"`
-	ModelID           string        `json:"model_id"`
-	AccountID         string        `json:"account_id"`
-	LatencyMS         int64         `json:"latency_ms"`
-	CreatedAt         int64         `json:"created_at"`
-	Title             string        `json:"title"`
-	Reasoning         string        `json:"reasoning"`
-	FinalSummary      string        `json:"final_summary,omitempty"`
-	Done              bool          `json:"done"`
-	ObservationPageID string        `json:"observation_page_id,omitempty"`
-	ToolCalls         []ToolStepDTO `json:"tool_calls,omitempty"`
+	ID           string `json:"id"`
+	StepType     string `json:"step_type,omitempty"`
+	TurnIndex    int    `json:"turn_index"`
+	Epoch        int    `json:"epoch"`
+	ModelID      string `json:"model_id"`
+	AccountID    string `json:"account_id"`
+	LatencyMS    int64  `json:"latency_ms"`
+	CreatedAt    int64  `json:"created_at"`
+	Title        string `json:"title"`
+	Reasoning    string `json:"reasoning"`
+	FinalSummary string `json:"final_summary,omitempty"`
+	// Attestation is the kernel's record of whether the result was checked, on the step that
+	// completed the branch (dag.Attest).
+	Attestation       *dag.Attestation `json:"attestation,omitempty"`
+	Done              bool             `json:"done"`
+	ObservationPageID string           `json:"observation_page_id,omitempty"`
+	ToolCalls         []ToolStepDTO    `json:"tool_calls,omitempty"`
 }
 
 // ToolStepDTO captures a single tool invocation & observation cleanly.
@@ -2165,6 +2168,25 @@ func (s *Server) buildState(ctx context.Context) (StateDTO, error) {
 				inToks += st.InputTokens + st.CacheReadTokens
 				cacheToks += st.CacheReadTokens
 				stepDTOs = append(stepDTOs, s.stepDTOCached(st, liveSteps))
+			}
+			// Attestations are recorded after the step they belong to, so they are laid over the
+			// cached (immutable) step here and not cached with it.
+			if outs, oErr := s.store.ListOutcomes(ctx, b.ID); oErr == nil {
+				for _, o := range outs {
+					if o.Signal != store.OutcomeAttested {
+						continue
+					}
+					var d dag.AttestedDetail
+					if json.Unmarshal([]byte(o.DetailJSON), &d) != nil || d.StepID == "" {
+						continue
+					}
+					for i := range stepDTOs {
+						if stepDTOs[i].ID == d.StepID {
+							att := d.Attestation
+							stepDTOs[i].Attestation = &att
+						}
+					}
+				}
 			}
 			hitPct := 0.0
 			if inToks > 0 {

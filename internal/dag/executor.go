@@ -199,6 +199,9 @@ type BranchResult struct {
 	TotalTokens   int
 	CacheReadToks int
 	FinalSummary  string
+	// Attestation is set when the branch completes: what the run's own record shows about
+	// whether its result was checked (see Attest). Nil when it could not be computed.
+	Attestation *Attestation
 }
 
 // EmittedPayload is serialized to EmittedBlobHash for deterministic X-Ray, crash recovery, and replay.
@@ -1030,11 +1033,20 @@ func (e *Executor) ExecuteBranch(ctx context.Context, branchID string, maxTurns 
 				// like a short rate limit so the branch fails over to the next account.
 				rlErr = &RateLimitError{AccountID: acc.ID, RetryAfter: time.Minute, Err: genErr}
 			}
+			// A bad key, no credit, a missing model or no access is not a rate limit: no cooldown,
+			// no retry on this account; another account may still take the branch.
+			acctFatal := accountFatalError(genErr)
+			if acctFatal != nil {
+				rlErr = &RateLimitError{AccountID: acc.ID, Err: genErr}
+				e.Scheduler.RecordAccountError(ctx, acc.ID, cooldownReason(genErr))
+			}
 			if rlErr != nil {
-				_ = e.Scheduler.RecordRateLimit(ctx, acc.ID, rlErr.RetryAfter, rlErr.Error())
+				if acctFatal == nil {
+					_ = e.Scheduler.RecordRateLimit(ctx, acc.ID, rlErr.RetryAfter, cooldownReason(rlErr))
+				}
 				_ = e.releaseLease(ctx, acc.ID, 0)
-				if e.AllowFailover && failoverAttempts < len(e.AccountIDs)+1 {
-					fbAcc, fbErr := e.Scheduler.Acquire(ctx, "", e.AccountIDs)
+				if e.AllowFailover && failoverAttempts < len(e.AccountIDs)+1 && (acctFatal == nil || len(e.AccountIDs) > 1) {
+					fbAcc, fbErr := e.Scheduler.Acquire(ctx, "", failoverCandidates(e.AccountIDs, acc.ID, acctFatal != nil))
 					if fbErr == nil {
 						failoverAttempts++
 						nextSnap, nextSnapID, handoffL2, rollErr := e.rolloverWithHandoff(ctx, run, branch, snap, l2, nextTurn, acc.ID, fbAcc.ID)
@@ -1052,6 +1064,11 @@ func (e *Executor) ExecuteBranch(ctx context.Context, branchID string, maxTurns 
 						}
 						_ = e.releaseLease(ctx, fbAcc.ID, 0)
 					}
+				}
+				if acctFatal != nil {
+					_ = e.Store.UpdateBranchStatus(context.WithoutCancel(ctx), branch.ID, string(StatusFailed), acc.ID, branch.StallCount)
+					res.Status = StatusFailed
+					return res, genErr
 				}
 				_ = e.Store.UpdateBranchStatus(ctx, branch.ID, string(StatusSuspendedQuota), acc.ID, branch.StallCount)
 				res.Status = StatusSuspendedQuota
@@ -1222,6 +1239,7 @@ func (e *Executor) ExecuteBranch(ctx context.Context, branchID string, maxTurns 
 			_ = e.Store.UpdateRunStatus(ctx, run.ID, string(StatusCompleted))
 			res.Status = StatusCompleted
 			res.FinalSummary = genResp.FinalSummary
+			res.Attestation = e.attestAndRecord(ctx, run.ID, branch.ID, res.HeadStepID)
 			return res, nil
 		}
 

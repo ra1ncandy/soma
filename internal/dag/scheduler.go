@@ -116,3 +116,14 @@ func (q *QuotaScheduler) RecordRateLimit(ctx context.Context, accountID string, 
 	untilMs := time.Now().Add(retryAfter).UnixMilli()
 	return q.store.SetCooldown(ctx, accountID, untilMs, reason)
 }
+
+// RecordAccountError stores why a request on accountID failed (the error class and the provider's
+// short message) without benching the account: any cooldown already running is left as it is.
+// Bad credentials, no credit, an unknown model and similar errors use this, not RecordRateLimit.
+func (q *QuotaScheduler) RecordAccountError(ctx context.Context, accountID, reason string) {
+	var until int64
+	if acc, err := q.store.GetAccount(ctx, accountID); err == nil {
+		until = acc.CooldownUntil
+	}
+	_ = q.store.SetCooldown(ctx, accountID, until, reason)
+}
