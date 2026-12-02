@@ -2,6 +2,7 @@ package dag
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -277,8 +278,14 @@ func (r *LocalToolRunner) toolFSRead(call ToolCall, args map[string]any) (ToolOu
 	}
 	startF, hasStart := args["start_line"].(float64)
 	endF, hasEnd := args["end_line"].(float64)
+	// The range form strips carriage returns and the whole-file form shows them as nothing at all,
+	// so the model cannot see CRLF unless the result says so.
+	eolNote := ""
+	if desc := lineEndingNote(data); desc != "" {
+		eolNote = "note: " + desc + "\n"
+	}
 	if !hasStart && !hasEnd {
-		return ToolOutput{NameHint: rel, Content: data, TrustTier: "trusted_repo"}, nil
+		return ToolOutput{NameHint: rel, Content: append([]byte(eolNote), data...), TrustTier: "trusted_repo"}, nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
@@ -302,6 +309,7 @@ func (r *LocalToolRunner) toolFSRead(call ToolCall, args map[string]any) (ToolOu
 	}
 	endLine = min(endLine, len(lines))
 	var sb strings.Builder
+	sb.WriteString(eolNote)
 	fmt.Fprintf(&sb, "%s lines %d..%d of %d:\n", rel, startLine, endLine, len(lines))
 	for i := startLine; i <= endLine; i++ {
 		fmt.Fprintf(&sb, "L%d: %s\n", i, lines[i-1])
@@ -309,17 +317,83 @@ func (r *LocalToolRunner) toolFSRead(call ToolCall, args map[string]any) (ToolOu
 	return ToolOutput{NameHint: rel, Content: []byte(strings.TrimRight(sb.String(), "\n")), TrustTier: "trusted_repo"}, nil
 }
 
+// BoolArg reads a boolean tool argument the way models send them: true, "true" or 1.
+func BoolArg(v any) bool {
+	switch b := v.(type) {
+	case bool:
+		return b
+	case string:
+		return strings.EqualFold(strings.TrimSpace(b), "true") || strings.TrimSpace(b) == "1"
+	case float64:
+		return b != 0
+	}
+	return false
+}
+
 func (r *LocalToolRunner) toolFSWrite(call ToolCall, args map[string]any) (ToolOutput, error) {
 	rel, _ := args["path"].(string)
 	content, _ := args["content"].(string)
+	if BoolArg(args["append"]) {
+		// Appending lets a file too large for one response be written in parts.
+		existing, err := wsReadFile(call.WorkspaceDir, rel)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return ToolOutput{}, err
+		}
+		total := append(existing, content...)
+		if err := wsWriteFile(call.WorkspaceDir, rel, total); err != nil {
+			return ToolOutput{}, err
+		}
+		return ToolOutput{
+			NameHint:  rel,
+			Content:   []byte(fmt.Sprintf("appended %d bytes to %s (now %d bytes%s)", len(content), rel, len(total), writeFacts(rel, total))),
+			TrustTier: "trusted_repo",
+		}, nil
+	}
 	if err := wsWriteFile(call.WorkspaceDir, rel, []byte(content)); err != nil {
 		return ToolOutput{}, err
 	}
 	return ToolOutput{
 		NameHint:  rel,
-		Content:   []byte(fmt.Sprintf("wrote %d bytes to %s", len(content), rel)),
+		Content:   []byte(fmt.Sprintf("wrote %d bytes to %s (%s)", len(content), rel, strings.TrimPrefix(writeFacts(rel, []byte(content)), ", "))),
 		TrustTier: "trusted_repo",
 	}, nil
+}
+
+// lineEndingNote describes CRLF or mixed line endings in data, and is empty for LF-only (or
+// line-less) content.
+func lineEndingNote(data []byte) string {
+	crlf := bytes.Count(data, []byte("\r\n"))
+	if crlf == 0 {
+		return ""
+	}
+	lf := bytes.Count(data, []byte("\n"))
+	if crlf == lf {
+		return `file uses CRLF ("\r\n") line endings`
+	}
+	return fmt.Sprintf(`file has mixed line endings (%d CRLF, %d LF-only)`, crlf, lf-crlf)
+}
+
+// writeFacts is what a write result tells the model about what is now on disk, so it does not
+// have to read the file back: line count, CRLF endings, and for .json whether it parses. It
+// starts with ", " so callers can append it inside parentheses.
+func writeFacts(rel string, data []byte) string {
+	lines := bytes.Count(data, []byte("\n"))
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		lines++
+	}
+	facts := fmt.Sprintf(", %d lines", lines)
+	if note := lineEndingNote(data); note != "" {
+		facts += ", " + strings.TrimPrefix(note, "file ")
+	}
+	if strings.EqualFold(filepath.Ext(rel), ".json") {
+		var v any
+		if err := json.Unmarshal(data, &v); err != nil {
+			facts += ", NOT valid JSON: " + err.Error()
+		} else {
+			facts += ", valid JSON"
+		}
+	}
+	return facts
 }
 
 func (r *LocalToolRunner) toolFSPatch(call ToolCall, args map[string]any) (ToolOutput, error) {

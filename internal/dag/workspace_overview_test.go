@@ -40,8 +40,14 @@ func TestWorkspaceOverview(t *testing.T) {
 			t.Errorf("%s must not be listed:\n%s", hidden, got)
 		}
 	}
-	if workspaceOverview(t.TempDir()) != "" || workspaceOverview("") != "" {
-		t.Error("an empty or unknown workspace has no overview")
+	if workspaceOverview("") != "" {
+		t.Error("an unknown workspace has no overview")
+	}
+	if empty := workspaceOverview(t.TempDir()); strings.Contains(empty, "Workspace files") || !strings.Contains(empty, "Shell commands:") {
+		t.Errorf("an empty workspace lists no files but still gets the sandbox line, got %q", empty)
+	}
+	if !strings.Contains(got, "Shell commands:") || !strings.Contains(got, "/tmp persists between this run's commands") {
+		t.Errorf("overview must end with the sandbox line:\n%s", got)
 	}
 
 	big := t.TempDir()

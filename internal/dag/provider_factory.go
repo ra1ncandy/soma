@@ -23,6 +23,10 @@ func ProtocolForEndpoint(baseURL string) string {
 	switch {
 	case host == "api.anthropic.com" && !strings.Contains(u.Path, "openai"):
 		return ProtocolAnthropic
+	case strings.HasPrefix(host, "bedrock-mantle.") && strings.HasSuffix(host, ".api.aws") && strings.Contains(u.Path, "/anthropic"):
+		// Claude in Amazon Bedrock: the Messages API at https://bedrock-mantle.<region>.api.aws/anthropic/v1,
+		// with a Bedrock API key in place of the Anthropic one. The host's other paths are OpenAI-style.
+		return ProtocolAnthropic
 	case host == "chatgpt.com" && strings.Contains(u.Path, "/codex"):
 		// The ChatGPT/Codex subscription backend only speaks the Responses API.
 		return ProtocolOpenAIResponses

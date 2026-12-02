@@ -75,6 +75,15 @@ func shouldApplyAsk(mode string, status dag.BranchStatus) bool {
 	}
 }
 
+// completionGuardEnabled reads SOMA_COMPLETION_GUARD: on unless set to 0, false, off or no.
+func completionGuardEnabled(setting string) bool {
+	switch strings.ToLower(strings.TrimSpace(setting)) {
+	case "0", "false", "off", "no":
+		return false
+	}
+	return true
+}
+
 func newAskCmd() *cobra.Command {
 	var applyMode string
 	var wsDir, profileName, guiModel string
@@ -106,6 +115,8 @@ func newAskCmd() *cobra.Command {
 				return err
 			}
 			tools := dag.NewSandboxedToolRunner(vmem.NewManager(st), sandbox.NewManager())
+			// Ends the run's background jobs and removes its private /tmp when the command returns.
+			defer func() { _ = tools.Close() }()
 			mcpMgr, err := attachSessionMCP(cmd.Context(), absWS, enableBrowser, enableDesktop, tools)
 			if err != nil {
 				return err
@@ -116,6 +127,16 @@ func newAskCmd() *cobra.Command {
 
 			execDag := dag.NewExecutor(st, prov, tools, selectProfile(profileName))
 			execDag.AccountIDs = []string{accID}
+			// A one-shot work order has nobody to answer a status report: a reply that leaves work
+			// open is sent back once instead of ending the run. SOMA_COMPLETION_GUARD=0 turns it off.
+			execDag.CompletionGuard = completionGuardEnabled(os.Getenv("SOMA_COMPLETION_GUARD"))
+			// Offer the tools a one-shot run can use: every definition is paid for on every call.
+			execDag.ToolSet = dag.WorkOrderTools(dag.WorkOrderOptions{
+				Browser: enableBrowser,
+				Desktop: enableDesktop,
+				MCP:     mcpMgr != nil,
+				Skills:  dag.HasSkills(absWS, st.SomaDir()),
+			})
 			if gm := resolveGUIModel(guiModel); gm != "" {
 				execDag.GUIConfig = &dag.GUISubagentConfig{Provider: prov, ModelID: gm, MCPManager: mcpMgr}
 			}

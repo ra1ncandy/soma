@@ -84,16 +84,42 @@ func rejectsReasoningEffort(status int, body []byte) bool {
 			strings.Contains(b, "unrecognized") || strings.Contains(b, "unknown") || strings.Contains(b, "extra inputs")))
 }
 
-// OutputTruncatedError means the model spent its whole output budget (often on hidden reasoning)
-// without emitting any text or tool call. The executor treats it as a wasted turn and tells the
-// model, instead of failing the run.
+// OutputTruncatedError means the model spent its whole output budget without emitting anything
+// the kernel can act on: either nothing at all (often all hidden reasoning), or a tool call whose
+// arguments were cut off part-way (PartialTool). The executor treats it as a wasted turn and
+// tells the model, instead of failing the run or dispatching half a call.
 type OutputTruncatedError struct {
 	MaxTokens int
 	Reason    string
+	// PartialTool names the tool call that was cut off, when there was one; PartialArgBytes is how
+	// much of its arguments had arrived.
+	PartialTool     string
+	PartialArgBytes int
+	// Usage is what the discarded response cost, when the provider reported it.
+	Usage *GenerateResponse
 }
 
 func (e *OutputTruncatedError) Error() string {
+	if e.PartialTool != "" {
+		return fmt.Sprintf("model output truncated at max_tokens=%d in the middle of a %s call %s", e.MaxTokens, e.PartialTool, e.Reason)
+	}
 	return fmt.Sprintf("model output truncated at max_tokens=%d before emitting content or tool calls %s", e.MaxTokens, e.Reason)
+}
+
+// dropTruncatedCall removes the last tool call when the response stopped at the output limit and
+// that call's arguments are not complete JSON: half a call must not be dispatched (the tool would
+// only report a parse error, and models tend to resend the same oversized call). It returns the
+// calls to keep and the one that was cut, if any.
+func dropTruncatedCall(calls []wireToolCall, hitOutputLimit bool) ([]wireToolCall, *wireToolCall) {
+	n := len(calls)
+	if !hitOutputLimit || n == 0 {
+		return calls, nil
+	}
+	last := calls[n-1]
+	if args := strings.TrimSpace(last.Arguments); args == "" || json.Valid([]byte(args)) {
+		return calls, nil
+	}
+	return calls[:n-1], &last
 }
 
 // wireToolCall is a tool call as decoded from any provider protocol.

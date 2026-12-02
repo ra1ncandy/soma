@@ -199,8 +199,8 @@ func ephemeral() map[string]any { return map[string]any{"type": "ephemeral"} }
 
 // anthropicTools converts the canonical OpenAI tool schemas; the last tool carries a cache
 // breakpoint so the (epoch-stable) tool list is cached with the system prompt.
-func anthropicTools() []map[string]any {
-	src := openAITools()
+func anthropicTools(allowed []string) []map[string]any {
+	src := toolsFor(allowed)
 	out := make([]map[string]any, 0, len(src))
 	for _, t := range src {
 		fn, _ := t["function"].(map[string]any)
@@ -243,7 +243,15 @@ func toAnthropicMessages(msgs []map[string]any) (system []map[string]any, out []
 		switch role {
 		case "system":
 			if s, _ := m["content"].(string); strings.TrimSpace(s) != "" {
-				system = append(system, map[string]any{"type": "text", "text": s, "cache_control": ephemeral()})
+				// The kernel rules and tool list are the same for every run; the task goal and
+				// the epoch registers after them are not. Two blocks, each a cache breakpoint: a
+				// new run then reads the shared head from the cache (a tenth of the input price)
+				// instead of writing it again, and later turns of the run still reuse both.
+				head, tail := splitSharedSystemHead(s)
+				system = append(system, map[string]any{"type": "text", "text": head, "cache_control": ephemeral()})
+				if tail != "" {
+					system = append(system, map[string]any{"type": "text", "text": tail, "cache_control": ephemeral()})
+				}
 			}
 		case "user":
 			appendBlocks("user", anyBlocks(contentBlocks(m["content"])))
@@ -291,6 +299,19 @@ func toAnthropicMessages(msgs []map[string]any) (system []map[string]any, out []
 		}
 	}
 	return system, out, replayed
+}
+
+// splitSharedSystemHead cuts the system text where the per-run part begins: Layer 0 ends with the
+// task goal (see compiler.NewEpochSnapshot), and everything before that line depends only on the
+// soma build and the project. The two parts concatenate to the original text, so a cut in an
+// unexpected place costs cache reuse, never content.
+func splitSharedSystemHead(s string) (head, tail string) {
+	const marker = "\ntask_goal: "
+	i := strings.Index(s, marker)
+	if i < 0 {
+		return s, ""
+	}
+	return s[:i+1], s[i+1:]
 }
 
 func contentBlocks(c any) []map[string]any {
@@ -346,7 +367,7 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 			"max_tokens": maxToks,
 			"system":     system,
 			"messages":   msgs,
-			"tools":      anthropicTools(),
+			"tools":      anthropicTools(req.Tools),
 			"stream":     true,
 		}
 		// Current models reject sampling parameters; one that does gets a retry without it.
@@ -740,7 +761,7 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 		// part-way. What arrived is incomplete and must not be acted on.
 		return nil, &TransientError{AccountID: req.AccountID, Err: errors.New("anthropic stream ended before the message was complete")}
 	}
-	cutOffMidCall := false
+	cutOffMidCall, cutTool, cutArgBytes := false, "", 0
 	if stopReason == "max_tokens" {
 		// The output budget ran out. A tool call that was still being written has incomplete
 		// arguments; running it would fail (or, worse, write half a file). Drop it.
@@ -750,7 +771,7 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 				break
 			}
 			blocks = blocks[:n-1]
-			cutOffMidCall = true
+			cutOffMidCall, cutTool, cutArgBytes = true, last.name, last.json.Len()
 		}
 	}
 	var text strings.Builder
@@ -797,9 +818,14 @@ func (p *AnthropicProvider) readStream(ctx context.Context, r io.Reader, req Gen
 	}
 	if len(calls) == 0 && stopReason == "max_tokens" && (cutOffMidCall || strings.TrimSpace(text.String()) == "") {
 		// Nothing usable was produced: no complete tool call, and any text was only the lead-in
-		// to the call that was cut off, not a final answer. The executor tells the model and
-		// asks again.
-		return nil, &OutputTruncatedError{MaxTokens: maxTokens}
+		// to the call that was cut off, not a final answer. The executor tells the model (naming
+		// the call that was cut, so it can be told to split it) and asks again.
+		return nil, &OutputTruncatedError{MaxTokens: maxTokens, PartialTool: cutTool, PartialArgBytes: cutArgBytes, Usage: gen}
+	}
+	if cutOffMidCall {
+		// Earlier calls of the response are complete and run; the model is told about the one
+		// that was dropped.
+		gen.TruncatedToolCall = cutTool
 	}
 	return finishGenerateResponse(gen, req, text.String(), "", calls), nil
 }

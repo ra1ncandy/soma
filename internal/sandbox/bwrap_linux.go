@@ -107,7 +107,17 @@ func BuildBwrapArgs(spec ExecSpec) ([]string, error) {
 		"--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache",
 		"--proc", "/proc",
 		"--dev", "/dev",
-		"--tmpfs", "/tmp",
+	)
+	if spec.TmpDir != "" {
+		absTmp, err := filepath.Abs(spec.TmpDir)
+		if err != nil {
+			return nil, fmt.Errorf("bwrap resolve tmp dir: %w", err)
+		}
+		args = append(args, "--bind", absTmp, "/tmp")
+	} else {
+		args = append(args, "--tmpfs", "/tmp")
+	}
+	args = append(args,
 		"--bind", absWS, "/workspace",
 		"--chdir", "/workspace",
 		"--unshare-pid",

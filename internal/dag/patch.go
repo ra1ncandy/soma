@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // HunkSpec represents a single search/replace block to apply to a file.
@@ -51,50 +52,33 @@ func ApplyFilePatch(originalContent, patchText string, explicitHunks []HunkSpec)
 func parsePatchText(raw string) ([]HunkSpec, error) {
 	norm := strings.ReplaceAll(raw, "\r\n", "\n")
 
-	// 1. Check for <<<<<<< SEARCH ... ======= ... >>>>>>> REPLACE blocks.
-	if strings.Contains(norm, "<<<<<<< SEARCH") && strings.Contains(norm, ">>>>>>> REPLACE") {
-		var hunks []HunkSpec
-		rem := norm
-		for {
-			sIdx := strings.Index(rem, "<<<<<<< SEARCH")
-			if sIdx < 0 {
-				break
-			}
-			afterStart := rem[sIdx+len("<<<<<<< SEARCH"):]
-			if strings.HasPrefix(afterStart, "\n") {
-				afterStart = afterStart[1:]
-			}
-			midIdx := strings.Index(afterStart, "\n=======\n")
-			midLen := len("\n=======\n")
-			if midIdx < 0 {
-				if strings.HasPrefix(afterStart, "=======\n") {
-					midIdx = 0
-					midLen = len("=======\n")
-				} else {
-					return nil, errors.New("fs_patch: malformed SEARCH/REPLACE block (missing ======= separator)")
-				}
-			}
-			searchPart := afterStart[:midIdx]
-			afterMid := afterStart[midIdx+midLen:]
-			endIdx := strings.Index(afterMid, "\n>>>>>>> REPLACE")
-			if endIdx < 0 {
-				if strings.HasPrefix(afterMid, ">>>>>>> REPLACE") {
-					endIdx = 0
-				} else {
-					return nil, errors.New("fs_patch: malformed SEARCH/REPLACE block (missing >>>>>>> REPLACE footer)")
-				}
-			}
-			replacePart := afterMid[:endIdx]
-			hunks = append(hunks, HunkSpec{
-				Search:  searchPart,
-				Replace: replacePart,
-			})
-			rem = afterMid[endIdx+len(">>>>>>> REPLACE"):]
+	// 1. SEARCH/REPLACE blocks. Models write the markers loosely (">>>>>>> updated", "======= new
+	// code", "<<<<<<< search"), so a marker is a line that starts with seven of its character and
+	// whatever follows on that line is ignored.
+	lines := strings.Split(norm, "\n")
+	// A unified diff's context lines start with a space, so a context line " =======" (an RST or
+	// markdown underline) would read as a marker; when the text has @@ hunk headers only an
+	// unindented "<<<<<<<" line counts as the start of SEARCH/REPLACE blocks.
+	hasHunk := false
+	for _, line := range lines {
+		if strings.HasPrefix(line, "@@") {
+			hasHunk = true
+			break
 		}
-		if len(hunks) == 0 {
-			return nil, errors.New("fs_patch: no valid SEARCH/REPLACE blocks found")
+	}
+	hasMarker := false
+	for _, line := range lines {
+		if hasHunk {
+			hasMarker = strings.HasPrefix(line, "<<<<<<<")
+		} else {
+			hasMarker = markerKind(line) != 0
 		}
-		return hunks, nil
+		if hasMarker {
+			break
+		}
+	}
+	if hasMarker {
+		return parseMarkerBlocks(lines)
 	}
 
 	// 2. Check for unified diff (@@ -start,count +start,count @@).
@@ -102,7 +86,76 @@ func parsePatchText(raw string) ([]HunkSpec, error) {
 		return parseUnifiedDiffHunks(norm)
 	}
 
-	return nil, errors.New("fs_patch: unrecognized patch format (use <<<<<<< SEARCH ... ======= ... >>>>>>> REPLACE or unified diff @@ hunks)")
+	return nil, errors.New("fs_patch: unrecognized patch format; use " + patchFormHint + ", or unified diff @@ hunks")
+}
+
+// patchFormHint is the block form the parser expects, quoted in every marker error so the model
+// can correct the call without guessing.
+const patchFormHint = `"<<<<<<< SEARCH", old lines, "=======", new lines, ">>>>>>> REPLACE" (each marker alone on its own line; several blocks may follow one another)`
+
+// markerKind returns '<', '=' or '>' when line is a conflict-marker line, and 0 otherwise.
+func markerKind(line string) byte {
+	line = strings.TrimLeft(line, " \t")
+	for _, m := range []string{"<<<<<<<", "=======", ">>>>>>>"} {
+		if strings.HasPrefix(line, m) {
+			return m[0]
+		}
+	}
+	return 0
+}
+
+func parseMarkerBlocks(lines []string) ([]HunkSpec, error) {
+	const (
+		outside = iota
+		inSearch
+		inReplace
+	)
+	state := outside
+	var hunks []HunkSpec
+	var search, replace []string
+	for _, line := range lines {
+		kind := markerKind(line)
+		block := len(hunks) + 1
+		switch state {
+		case outside:
+			switch kind {
+			case '<':
+				state, search, replace = inSearch, nil, nil
+			case '=', '>':
+				return nil, fmt.Errorf("fs_patch: a %q line appears outside a block (block %d has no \"<<<<<<< SEARCH\" line before it); expected form: %s", strings.TrimSpace(line), block, patchFormHint)
+			}
+		case inSearch:
+			switch kind {
+			case '=':
+				state = inReplace
+			case '>':
+				return nil, fmt.Errorf("fs_patch: block %d is missing its \"=======\" line between the search and replace text; expected form: %s", block, patchFormHint)
+			default:
+				// A second "<<<<<<<" inside the search text is ordinary content.
+				search = append(search, line)
+			}
+		case inReplace:
+			switch kind {
+			case '>':
+				hunks = append(hunks, HunkSpec{Search: strings.Join(search, "\n"), Replace: strings.Join(replace, "\n")})
+				state = outside
+			case '<':
+				return nil, fmt.Errorf("fs_patch: block %d is missing its \">>>>>>> REPLACE\" line before the next \"<<<<<<< SEARCH\"; expected form: %s", block, patchFormHint)
+			default:
+				replace = append(replace, line)
+			}
+		}
+	}
+	switch state {
+	case inSearch:
+		return nil, fmt.Errorf("fs_patch: block %d is missing its \"=======\" line and its \">>>>>>> REPLACE\" line; expected form: %s", len(hunks)+1, patchFormHint)
+	case inReplace:
+		return nil, fmt.Errorf("fs_patch: block %d is missing its closing \">>>>>>> REPLACE\" line; expected form: %s", len(hunks)+1, patchFormHint)
+	}
+	if len(hunks) == 0 {
+		return nil, errors.New("fs_patch: no valid SEARCH/REPLACE blocks found; expected form: " + patchFormHint)
+	}
+	return hunks, nil
 }
 
 func parseUnifiedDiffHunks(norm string) ([]HunkSpec, error) {
@@ -191,21 +244,21 @@ func applySingleHunk(content string, h HunkSpec, hunkNum int) (string, error) {
 	}
 
 	// Tier 2: Line-by-line right-trimmed whitespace match.
-	if patched, ok, multi := matchByLineTransform(content, search, replace, func(s string) string {
+	if patched, ok, n := matchByLineTransform(content, search, replace, func(s string) string {
 		return strings.TrimRight(s, " \t")
 	}); ok {
-		if multi && !h.ReplaceAll {
-			return "", fmt.Errorf("fs_patch hunk #%d: trimmed-whitespace search matched multiple locations", hunkNum)
+		if n > 1 && !h.ReplaceAll {
+			return "", fmt.Errorf("fs_patch hunk #%d: search block matched %d locations when trailing whitespace is ignored (include more surrounding context lines or set replace_all=true)", hunkNum, n)
 		}
 		return patched, nil
 	}
 
 	// Tier 3: Indentation-insensitive fuzzy line match (strips both leading & trailing horizontal whitespace).
-	if patched, ok, multi := matchByLineTransform(content, search, replace, func(s string) string {
+	if patched, ok, n := matchByLineTransform(content, search, replace, func(s string) string {
 		return strings.TrimSpace(s)
 	}); ok {
-		if multi && !h.ReplaceAll {
-			return "", fmt.Errorf("fs_patch hunk #%d: fuzzy-indentation search matched multiple locations", hunkNum)
+		if n > 1 && !h.ReplaceAll {
+			return "", fmt.Errorf("fs_patch hunk #%d: search block matched %d locations when indentation is ignored (include more surrounding context lines or set replace_all=true)", hunkNum, n)
 		}
 		return patched, nil
 	}
@@ -214,14 +267,78 @@ func applySingleHunk(content string, h HunkSpec, hunkNum int) (string, error) {
 	if len(preview) > 120 {
 		preview = preview[:117] + "..."
 	}
-	return "", fmt.Errorf("fs_patch hunk #%d failed to match target file (search=%s)", hunkNum, strconv.Quote(preview))
+	return "", fmt.Errorf("fs_patch hunk #%d failed to match target file (search=%s); nothing was written.%s", hunkNum, strconv.Quote(preview), nearestLines(content, search))
 }
 
-func matchByLineTransform(content, search, replace string, normFn func(string) string) (string, bool, bool) {
+// nearestLines shows the lines of content that look most like the search text, with line
+// numbers, so the model can fix the SEARCH block without reading the file again. It anchors on
+// the search line that resembles some file line best and shows the file region that would
+// line up with the whole block.
+func nearestLines(content, search string) string {
+	cLines := strings.Split(content, "\n")
+	sLines := strings.Split(search, "\n")
+	bestScore, bestC, bestS := 0.0, -1, 0
+	for j, sl := range sLines {
+		st := lineTokens(sl)
+		if len(st) == 0 {
+			continue
+		}
+		for i, cl := range cLines {
+			if score := tokenOverlap(st, lineTokens(cl)); score > bestScore {
+				bestScore, bestC, bestS = score, i, j
+			}
+		}
+	}
+	if bestC < 0 || bestScore < 0.5 {
+		return " No line of the file resembles the search text; use fs_read to see the current content."
+	}
+	const window = 8
+	first := max(bestC-bestS, 0)
+	last := min(first+min(len(sLines), window), len(cLines))
+	var sb strings.Builder
+	fmt.Fprintf(&sb, " Closest lines in the file (lines %d-%d; the search text must match them exactly apart from indentation):", first+1, last)
+	for i := first; i < last; i++ {
+		// A minified or generated line would otherwise cost the whole error message.
+		line := cLines[i]
+		if len(line) > 200 {
+			line = line[:200] + "..."
+		}
+		fmt.Fprintf(&sb, "\nL%d: %s", i+1, line)
+	}
+	return sb.String()
+}
+
+func lineTokens(s string) map[string]bool {
+	toks := map[string]bool{}
+	for _, t := range strings.FieldsFunc(s, func(r rune) bool {
+		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_')
+	}) {
+		toks[t] = true
+	}
+	return toks
+}
+
+// tokenOverlap is the Jaccard similarity of two token sets.
+func tokenOverlap(a, b map[string]bool) float64 {
+	if len(a) == 0 || len(b) == 0 {
+		return 0
+	}
+	shared := 0
+	for t := range a {
+		if b[t] {
+			shared++
+		}
+	}
+	return float64(shared) / float64(len(a)+len(b)-shared)
+}
+
+// matchByLineTransform replaces the first run of lines equal to search under normFn and reports
+// how many such runs the content has.
+func matchByLineTransform(content, search, replace string, normFn func(string) string) (string, bool, int) {
 	cLines := strings.Split(content, "\n")
 	sLines := strings.Split(search, "\n")
 	if len(sLines) == 0 || len(sLines) > len(cLines) {
-		return "", false, false
+		return "", false, 0
 	}
 
 	var matchIndices []int
@@ -238,7 +355,7 @@ func matchByLineTransform(content, search, replace string, normFn func(string) s
 		}
 	}
 	if len(matchIndices) == 0 {
-		return "", false, false
+		return "", false, 0
 	}
 
 	firstIdx := matchIndices[0]
@@ -268,7 +385,7 @@ func matchByLineTransform(content, search, replace string, normFn func(string) s
 	outLines = append(outLines, cLines[:firstIdx]...)
 	outLines = append(outLines, rLines...)
 	outLines = append(outLines, cLines[firstIdx+len(sLines):]...)
-	return strings.Join(outLines, "\n"), true, len(matchIndices) > 1
+	return strings.Join(outLines, "\n"), true, len(matchIndices)
 }
 
 func leadingWhitespace(s string) string {

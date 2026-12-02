@@ -36,6 +36,10 @@ type ExecSpec struct {
 	EgressSocket string
 	// ToolMounts are extra read-only host paths (operator-configured toolchains). See toolpaths.go.
 	ToolMounts []ToolMount
+	// TmpDir is a host directory the bwrap backend binds read-write over /tmp instead of a fresh
+	// tmpfs, so files a command leaves in /tmp are there for the next command. The caller owns
+	// it (one per run) and removes it. Empty keeps the default empty, per-command /tmp.
+	TmpDir string
 }
 
 // rpcSandboxDir is where bwrap mounts the directory holding RPCSocket.

@@ -173,7 +173,9 @@ func (e *Executor) RunDelegatedTasks(ctx context.Context, call ToolCall, tasks [
 				Tools:               &childLT,
 				Reconciler:          e.Reconciler,
 				Profile:             e.Profile,
-				SystemPrompt:        delegateSystemPrompt(t),
+				CompletionGuard:     e.CompletionGuard,
+				ToolSet:             e.ToolSet,
+				SystemPrompt:        delegateSystemPrompt(t, !childLT.AllowSandboxNetwork),
 				MaxLayer1Memories:   e.MaxLayer1Memories,
 				AccountIDs:          append([]string(nil), e.AccountIDs...),
 				AllowFailover:       e.AllowFailover,
@@ -220,11 +222,16 @@ func (e *Executor) RunDelegatedTasks(ctx context.Context, call ToolCall, tasks [
 	return ToolOutput{NameHint: "delegate_task_result.json", Content: raw, TrustTier: tier}, nil
 }
 
-func delegateSystemPrompt(t DelegateTask) string {
+// delegateSystemPrompt is the kernel prompt plus the subagent's brief. offline says the child's
+// shell has no network, which the child must be told just as a top-level run is.
+func delegateSystemPrompt(t DelegateTask, offline bool) string {
 	var sb strings.Builder
 	sb.WriteString(defaultKernelSystemPrompt())
+	if offline {
+		sb.WriteString(offlineSandboxRule)
+	}
 	sb.WriteString("\n\nYou are a delegated subagent working for a parent agent, in your own copy of its workspace. ")
-	sb.WriteString("You cannot ask the user questions or delegate further. Do the subtask below completely, verify it, then finish with a concise report of what you did, which files you changed, and anything the parent must know.\n")
+	sb.WriteString("You cannot ask the user questions or delegate further. Do the subtask below completely, verify it, then finish with a report for the parent, which replaces the three-sentence summary of rule 8: what you did, which files you changed, and anything the parent must know, in at most eight lines.\n")
 	sb.WriteString("SUBTASK: ")
 	sb.WriteString(t.Goal)
 	if strings.TrimSpace(t.Context) != "" {

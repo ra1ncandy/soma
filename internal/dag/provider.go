@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,6 +41,8 @@ type GenerateRequest struct {
 	ModelID   string
 	TurnIndex int
 	Frame     compiler.CompiledFrame
+	// Tools restricts the tool definitions offered to the model to these names; nil offers all.
+	Tools []string
 }
 
 // GenerateResponse represents the normalized model emission for one turn.
@@ -65,8 +68,11 @@ type GenerateResponse struct {
 	ProviderContent string `json:"provider_content,omitempty"`
 	// ThinkingDropped counts earlier thinking blocks the provider discarded on this request
 	// because the conversation before them had changed.
-	ThinkingDropped int    `json:"thinking_dropped,omitempty"`
-	RawEmitted      []byte `json:"-"`
+	ThinkingDropped int `json:"thinking_dropped,omitempty"`
+	// TruncatedToolCall names a trailing tool call that was cut off by the output limit and
+	// dropped, while earlier calls of the same response were complete and are being run.
+	TruncatedToolCall string `json:"truncated_tool_call,omitempty"`
+	RawEmitted        []byte `json:"-"`
 }
 
 // RateLimitError signals an HTTP 429 or subscription quota limit so the kernel can suspend cleanly.
@@ -343,7 +349,7 @@ func canonicalOpenAITools() []map[string]any {
 			"type": "function",
 			"function": map[string]any{
 				"name":        "fs_patch",
-				"description": "Apply single or multi-hunk SEARCH/REPLACE blocks or a unified diff to a workspace file with fuzzy indentation tolerance.",
+				"description": "Apply SEARCH/REPLACE blocks or a unified diff to a workspace file with fuzzy indentation tolerance. Send every change to the file in one call: put as many <<<<<<< SEARCH ... ======= ... >>>>>>> REPLACE blocks in patch as you need, one after another; they apply in order and all-or-nothing. A SEARCH text that occurs more than once is rejected unless it has enough context to be unique.",
 				"parameters": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -376,10 +382,11 @@ func canonicalOpenAITools() []map[string]any {
 			"type": "function",
 			"function": map[string]any{
 				"name":        "fs_write",
-				"description": "Write complete file contents inside the workspace.",
+				"description": "Write complete file contents inside the workspace. The result reports bytes, line count, CRLF line endings if any, and for .json files whether it parses, so there is no need to read the file back.",
 				"parameters": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
+						"append":  map[string]any{"type": "boolean", "description": "Add content to the end of the file instead of replacing it (default false)"},
 						"content": map[string]any{"type": "string", "description": "Exact UTF-8 file contents"},
 						"path":    map[string]any{"type": "string", "description": "Relative target file path"},
 					},
@@ -621,6 +628,29 @@ func buildOpenAIMessages(frame compiler.CompiledFrame, passReasoning bool) []map
 
 // buildMessages is buildOpenAIMessages with the option to attach each tool turn's verbatim
 // provider content (for adapters that replay it, such as Anthropic's).
+// replayableArgs is a recorded tool call's arguments in a form every provider accepts back. A
+// model sometimes emits a call whose arguments are not complete JSON; the tool reports that and
+// the call stays in the log. Sent back verbatim, strict gateways (Amazon Bedrock among them)
+// reject the whole request with a 400, which would end the run over one malformed call. The raw
+// text is kept, wrapped in a valid object, so the model can still see what it sent.
+func replayableArgs(recorded string) string {
+	args := strings.TrimSpace(recorded)
+	if args == "" {
+		return "{}"
+	}
+	if json.Valid([]byte(args)) {
+		return args
+	}
+	if r := []rune(args); len(r) > 2000 {
+		args = string(r[:2000]) + "…"
+	}
+	wrapped, err := json.Marshal(map[string]string{"_unparsed_arguments": args})
+	if err != nil {
+		return "{}"
+	}
+	return string(wrapped)
+}
+
 func buildMessages(frame compiler.CompiledFrame, passReasoning, withProviderContent bool) []map[string]any {
 	if !frame.Structured {
 		return []map[string]any{
@@ -635,6 +665,11 @@ func buildMessages(frame compiler.CompiledFrame, passReasoning, withProviderCont
 	}
 
 	entries := frame.Layer2Entries
+	// Arguments of earlier calls that need not be sent again (experimental; see history_compact.go).
+	var compacted map[int]string
+	if compactHistoryEnabled() {
+		compacted = compactedArgs(entries)
+	}
 	for i := 0; i < len(entries); {
 		e := entries[i]
 		if e.Kind == "turn" && !e.Masked && e.ToolName != "" {
@@ -657,9 +692,9 @@ func buildMessages(frame compiler.CompiledFrame, passReasoning, withProviderCont
 				if callID == "" {
 					callID = fmt.Sprintf("call_e%d_t%d_%d", frame.Epoch, ent.TurnIndex, k-i)
 				}
-				argsJSON := strings.TrimSpace(ent.ArgsJSON)
-				if argsJSON == "" {
-					argsJSON = "{}"
+				argsJSON := replayableArgs(ent.ArgsJSON)
+				if stub, ok := compacted[k]; ok {
+					argsJSON = stub
 				}
 				if asstContent == "" {
 					asstContent = ent.AssistantContent
@@ -782,13 +817,18 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 	if effort := effortAtLevel(effectiveReasoningEffort(p.ReasoningEffort), p.effortLevel.Load()); effort != "" {
 		payload["reasoning_effort"] = effort
 	}
+	// SOMA_SERVICE_TIER asks the provider for a pricing tier where it offers them (for example
+	// "flex" on Amazon Bedrock and OpenAI: about half price for slower, best-effort service).
+	if tier := strings.TrimSpace(os.Getenv("SOMA_SERVICE_TIER")); tier != "" {
+		payload["service_tier"] = tier
+	}
 	// Temperature is left to the provider unless configured: forcing 0 (greedy decoding) makes
 	// reasoning models fall into deterministic repetition loops that burn the whole output budget.
 	if t, ok := configuredTemperature(); ok {
 		payload["temperature"] = t
 	}
 	if p.EnableTools {
-		payload["tools"] = openAITools()
+		payload["tools"] = toolsFor(req.Tools)
 		payload["tool_choice"] = "auto"
 	}
 
@@ -875,6 +915,24 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 			if streamErr != nil {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
+				}
+				// Some gateways accept the request with a 200 and report a rejected parameter as
+				// an error event in the stream (Amazon Bedrock does for reasoning_effort values it
+				// does not know). That is the same rejection as a 400: step the effort down and
+				// ask again, instead of failing the run on a setting the user never chose.
+				if sent, ok := payload["reasoning_effort"].(string); ok && rejectsReasoningEffort(http.StatusBadRequest, []byte(streamErr.Error())) {
+					level := nextEffortLevel(sent)
+					p.effortLevel.Store(level)
+					if next := effortAtLevel(sent, level); next != "" {
+						payload["reasoning_effort"] = next
+					} else {
+						delete(payload, "reasoning_effort")
+					}
+					if body, err = marshal(streaming); err != nil {
+						return nil, err
+					}
+					attempt--
+					continue
 				}
 				// A stream that broke part-way is retried once at most: the tokens generated so
 				// far are already paid for, and repeating a multi-minute generation is expensive.
@@ -1015,6 +1073,13 @@ func (p *OpenAICompatProvider) Generate(ctx context.Context, req GenerateRequest
 	calls := make([]wireToolCall, 0, len(msg.ToolCalls))
 	for _, rawTC := range msg.ToolCalls {
 		calls = append(calls, wireToolCall{ID: rawTC.ID, Name: rawTC.Function.Name, Arguments: rawTC.Function.Arguments})
+	}
+	calls, cut := dropTruncatedCall(calls, parsed.Choices[0].FinishReason == "length")
+	if cut != nil {
+		if len(calls) == 0 {
+			return nil, &OutputTruncatedError{MaxTokens: maxToks, PartialTool: cut.Name, PartialArgBytes: len(cut.Arguments), Usage: gen}
+		}
+		gen.TruncatedToolCall = cut.Name
 	}
 	return finishGenerateResponse(gen, req, content, msg.ReasoningContent, calls), nil
 }

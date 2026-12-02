@@ -93,6 +93,8 @@ type BgStartSpec struct {
 	AllowUnsandboxed bool
 	// AllowNetwork permits outbound network inside the OS sandbox (disables --unshare-net / deny network*).
 	AllowNetwork bool
+	// TmpDir is the host directory bound over /tmp in the sandbox, shared by the run's commands.
+	TmpDir string
 }
 
 // ErrUnsandboxedExec is returned when a shell tool is invoked with no sandbox and no explicit opt-out.
@@ -116,6 +118,7 @@ func (m *BgProcessManager) Start(spec BgStartSpec) (string, error) {
 			Command:      "/bin/sh",
 			Args:         []string{"-c", command},
 			AllowNetwork: spec.AllowNetwork,
+			TmpDir:       spec.TmpDir,
 		})
 		if err != nil {
 			return "", fmt.Errorf("bg_exec sandbox: %w", err)

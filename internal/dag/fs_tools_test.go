@@ -103,3 +103,73 @@ func TestFSWriteReadPatchRoundTrip(t *testing.T) {
 		t.Fatalf("list: %q err=%v", out.Content, err)
 	}
 }
+
+func fsCall(t *testing.T, r *LocalToolRunner, ws, name, args string) string {
+	t.Helper()
+	out, err := r.Execute(context.Background(), ToolCall{Name: name, ArgsJSON: args, WorkspaceDir: ws})
+	if err != nil {
+		t.Fatalf("%s %s: %v", name, args, err)
+	}
+	return string(out.Content)
+}
+
+func TestFSReadNotesCRLFOnlyWhenPresent(t *testing.T) {
+	ws := t.TempDir()
+	r := newFSToolRunner(t)
+	if err := os.WriteFile(filepath.Join(ws, "crlf.csv"), []byte("a,b\r\n1,2\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "mixed.txt"), []byte("a\r\nb\nc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "lf.txt"), []byte("a\nb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := fsCall(t, r, ws, "fs_read", `{"path":"crlf.csv"}`); !strings.HasPrefix(got, "note: file uses CRLF") || !strings.HasSuffix(got, "a,b\r\n1,2\r\n") {
+		t.Fatalf("whole-file CRLF read: %q", got)
+	}
+	if got := fsCall(t, r, ws, "fs_read", `{"path":"crlf.csv","start_line":1,"end_line":2}`); !strings.HasPrefix(got, "note: file uses CRLF") || !strings.Contains(got, "L2: 1,2") {
+		t.Fatalf("range CRLF read: %q", got)
+	}
+	if got := fsCall(t, r, ws, "fs_read", `{"path":"mixed.txt"}`); !strings.HasPrefix(got, "note: file has mixed line endings (1 CRLF, 2 LF-only)\n") {
+		t.Fatalf("mixed read: %q", got)
+	}
+	if got := fsCall(t, r, ws, "fs_read", `{"path":"lf.txt"}`); got != "a\nb\n" {
+		t.Fatalf("LF whole-file read must be untouched: %q", got)
+	}
+	if got := fsCall(t, r, ws, "fs_read", `{"path":"lf.txt","start_line":1,"end_line":1}`); strings.Contains(got, "note:") {
+		t.Fatalf("LF range read must carry no note: %q", got)
+	}
+}
+
+func TestFSWriteReportsWhatLanded(t *testing.T) {
+	ws := t.TempDir()
+	r := newFSToolRunner(t)
+	cases := []struct {
+		args string
+		want string
+		not  string
+	}{
+		{`{"path":"a.txt","content":"x\ny\n"}`, "wrote 4 bytes to a.txt (2 lines)", "CRLF"},
+		{`{"path":"b.csv","content":"a,b\r\n1,2\r\n"}`, `wrote 10 bytes to b.csv (2 lines, uses CRLF ("\r\n") line endings)`, "JSON"},
+		{`{"path":"c.json","content":"{\"a\":1}"}`, "wrote 7 bytes to c.json (1 lines, valid JSON)", "NOT"},
+		{`{"path":"d.json","content":"{\"a\":1,}"}`, "NOT valid JSON", ""},
+		{`{"path":"d.json","content":"\n]","append":true}`, "appended 2 bytes to d.json (now ", ""},
+	}
+	for _, c := range cases {
+		got := fsCall(t, r, ws, "fs_write", c.args)
+		if !strings.Contains(got, c.want) || (c.not != "" && strings.Contains(got, c.not)) || strings.Contains(got, "\n") {
+			t.Errorf("%s -> %q, want %q without %q", c.args, got, c.want, c.not)
+		}
+	}
+}
+
+func TestFSPatchMissReportsNearbyLines(t *testing.T) {
+	ws := t.TempDir()
+	r := newFSToolRunner(t)
+	fsCall(t, r, ws, "fs_write", `{"path":"m.txt","content":"one\ntwo words here\nthree\n"}`)
+	_, err := r.Execute(context.Background(), ToolCall{Name: "fs_patch", ArgsJSON: `{"path":"m.txt","patch":"<<<<<<< SEARCH\ntwo words there\n=======\nx\n>>>>>>> REPLACE"}`, WorkspaceDir: ws})
+	if err == nil || !strings.Contains(err.Error(), "L2: two words here") {
+		t.Fatalf("err=%v", err)
+	}
+}

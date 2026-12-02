@@ -318,7 +318,12 @@ func (r *harborToolRunner) Execute(ctx context.Context, call dag.ToolCall) (dag.
 			return dag.ToolOutput{}, errors.New("fs_write requires path")
 		}
 		b64 := base64.StdEncoding.EncodeToString([]byte(content))
-		cmd := fmt.Sprintf("mkdir -p \"$(dirname %s)\" && printf '%%s' %s | base64 -d > %s", shellQuote(rel), shellQuote(b64), shellQuote(rel))
+		// append=true adds to the file (how a file too large for one response is written in parts).
+		redirect, verb := ">", "wrote "
+		if dag.BoolArg(args["append"]) {
+			redirect, verb = ">>", "appended "
+		}
+		cmd := fmt.Sprintf("mkdir -p \"$(dirname %s)\" && printf '%%s' %s | base64 -d %s %s", shellQuote(rel), shellQuote(b64), redirect, shellQuote(rel))
 		res, err := r.remoteExec(ctx, cmd, 20)
 		if err != nil {
 			return dag.ToolOutput{}, err
@@ -328,7 +333,7 @@ func (r *harborToolRunner) Execute(ctx context.Context, call dag.ToolCall) (dag.
 		}
 		return dag.ToolOutput{
 			NameHint:  "fs_write.txt",
-			Content:   []byte("wrote " + strconv.Itoa(len(content)) + " bytes to " + rel),
+			Content:   []byte(verb + strconv.Itoa(len(content)) + " bytes to " + rel),
 			TrustTier: "trusted_repo",
 		}, nil
 

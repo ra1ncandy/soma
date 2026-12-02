@@ -153,8 +153,24 @@ func (t LiveTailState) Notices() string {
 	if t.ChecksRepeating() {
 		fmt.Fprintf(&b, "CHECKS REPEATING: your last %d turns only ran commands, none failed, and you have not edited anything since. "+
 			"If their output shows no problem, finish now with your summary instead of running more checks.\n", t.PassingCheckStreak)
+	} else if t.CommandsOneByOne() {
+		fmt.Fprintf(&b, "ONE COMMAND PER TURN: your last %d turns each only ran commands, and none failed. Every turn resends the whole conversation, "+
+			"so this is the expensive way to look at things. If the work is done, finish now with your summary. If checks or lookups remain, "+
+			"put all of them in one script (or several calls in one turn), read that output once, then finish.\n", t.CommandOnlyStreak)
 	}
 	return b.String()
+}
+
+// CommandsOneByOneEvery is how many command-only turns in a row trigger the one-command-per-turn
+// notice, and how often it repeats while the streak goes on.
+const CommandsOneByOneEvery = 4
+
+// CommandsOneByOne reports a long run of turns that only executed commands, none of which failed,
+// with no file edit through the file tools in between. It covers what ChecksRepeating cannot see:
+// work done and then checked piecemeal through the shell or a code tool, where the kernel does
+// not know a file was written. One recorded run spent sixteen such turns, one spot check each.
+func (t LiveTailState) CommandsOneByOne() bool {
+	return t.CommandOnlyStreak >= CommandsOneByOneEvery && t.CommandOnlyStreak%CommandsOneByOneEvery == 0
 }
 
 // BudgetLow reports that the run is in its last quarter of turns (at least the last 3), when the
@@ -183,6 +199,9 @@ type LiveTailState struct {
 	// PassingCheckStreak counts consecutive turns that only ran commands, with no failure and no
 	// edit since the last one. See ChecksRepeating.
 	PassingCheckStreak int `json:"passing_check_streak,omitempty"`
+	// CommandOnlyStreak counts consecutive turns that only ran commands, none failing, whether or
+	// not a file tool was used earlier in the run. See CommandsOneByOne.
+	CommandOnlyStreak int `json:"command_only_streak,omitempty"`
 	// NoticesInLog means this turn's Notices were appended to Layer 2 as a log entry, so Layer 3
 	// must not repeat them. Kept in the log they stay where they were said; shown only in the
 	// live tail they would vanish from the next request, and providers that sign the model's

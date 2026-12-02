@@ -37,8 +37,8 @@ func NewResponsesProvider(baseURL, apiKey string) *ResponsesProvider {
 	}
 }
 
-func responsesTools() []map[string]any {
-	src := openAITools()
+func responsesTools(allowed []string) []map[string]any {
+	src := toolsFor(allowed)
 	out := make([]map[string]any, 0, len(src))
 	for _, t := range src {
 		fn, _ := t["function"].(map[string]any)
@@ -98,7 +98,7 @@ func (p *ResponsesProvider) Generate(ctx context.Context, req GenerateRequest) (
 		"model":        req.ModelID,
 		"instructions": instructions,
 		"input":        input,
-		"tools":        responsesTools(),
+		"tools":        responsesTools(req.Tools),
 		"store":        false,
 	}
 	if p.MaxOutputTokens > 0 {
@@ -228,8 +228,18 @@ func (p *ResponsesProvider) Generate(ctx context.Context, req GenerateRequest) (
 			}
 		}
 	}
+	// A function call cut off by the output limit has incomplete arguments: drop it (see
+	// dropTruncatedCall) before deciding whether anything usable is left.
+	hitLimit := parsed.IncompleteDetails != nil && parsed.IncompleteDetails.Reason == "max_output_tokens"
+	calls, cut := dropTruncatedCall(calls, hitLimit)
+	if cut != nil {
+		if len(calls) == 0 {
+			return nil, &OutputTruncatedError{MaxTokens: p.MaxOutputTokens, Reason: parsed.IncompleteDetails.Reason, PartialTool: cut.Name, PartialArgBytes: len(cut.Arguments), Usage: gen}
+		}
+		gen.TruncatedToolCall = cut.Name
+	}
 	if len(calls) == 0 && strings.TrimSpace(text.String()) == "" && parsed.IncompleteDetails != nil {
-		return nil, &OutputTruncatedError{MaxTokens: p.MaxOutputTokens, Reason: parsed.IncompleteDetails.Reason}
+		return nil, &OutputTruncatedError{MaxTokens: p.MaxOutputTokens, Reason: parsed.IncompleteDetails.Reason, Usage: gen}
 	}
 	if onDelta := deltaSink(ctx, nil); onDelta != nil && text.Len() > 0 {
 		onDelta(text.String())
