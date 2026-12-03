@@ -189,10 +189,10 @@ func TestBrowserE2E_Dashboard(t *testing.T) {
 			withTimeout(10*time.Second, chromedp.WaitVisible("#viewHarness", chromedp.ByID)),
 			chromedp.Click(`button[data-harness-tab="provider"]`, chromedp.ByQuery),
 			withTimeout(15*time.Second, chromedp.Poll(
-				`document.querySelector('#harnessFeed') && document.querySelector('#harnessFeed').innerText.includes('Models & Providers')`,
+				`document.querySelector('#harnessFeed') && document.querySelector('#harnessFeed').innerText.includes('Models and providers')`,
 				nil, chromedp.WithPollingTimeout(14*time.Second))),
 			chromedp.Evaluate(`document.querySelector('#harnessFeed').innerText`, &text))
-		if !strings.Contains(text, "Models & Providers") {
+		if !strings.Contains(text, "Models and providers") {
 			t.Fatalf("provider UI missing heading; got %q", text)
 		}
 		b.failOnErrors(t)

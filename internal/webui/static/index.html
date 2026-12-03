@@ -4,134 +4,144 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="soma-csrf" content="__SOMA_CSRF__">
+  <meta name="color-scheme" content="dark light">
   <title>soma</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%237c5cff'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='24' height='24' rx='6' fill='%23e9a6ff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css?v=__SOMA_VER__">
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+    <symbol id="i-approvals" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-2.9 8.1-7 10-4.1-1.9-7-5.6-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-connectors" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0V8z"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/><path d="M9 8h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-inspector" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 20h4"/><path d="M15 8l4 4-4 4M19 12H9"/></symbol>
+    <symbol id="i-remote" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5M12 3.5C9.4 5.9 8.1 8.7 8.1 12s1.3 6.1 3.9 8.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6.5 7l1 13h9l1-13"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-6 7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></symbol>
+  </svg>
+
   <div class="app" id="appShell">
     <div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
 
-    <aside class="sidebar" id="sidebar" aria-label="Navigation">
-      <div class="sidebar-top">
-        <button class="brand-btn" id="brandHomeBtn" type="button" title="soma Home">
-          <svg class="sparkle-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="url(#somaSparkle)"/>
-            <defs>
-              <linearGradient id="somaSparkle" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#4285f4"/>
-                <stop offset="50%" stop-color="#a855f7"/>
-                <stop offset="100%" stop-color="#38bdf8"/>
-              </linearGradient>
-            </defs>
-          </svg>
+    <aside class="sidebar" id="sidebar" aria-label="Navigation and tasks">
+      <div class="rail">
+        <button class="brand-btn" id="brandHomeBtn" type="button" title="Start a new task">
           <span class="brand-name">soma</span>
         </button>
-        <div class="sidebar-top-actions">
-          <button class="icon-btn" id="collapseSidebarBtn" type="button" title="Toggle sidebar" aria-label="Toggle sidebar">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-              <rect x="3" y="4" width="18" height="16" rx="3"/>
-              <line x1="9" y1="4" x2="9" y2="20"/>
-            </svg>
+
+        <button class="icon-btn rail-new" id="railNewTaskBtn" type="button" title="New task" aria-label="New task">
+          <svg aria-hidden="true"><use href="#i-plus"/></svg>
+        </button>
+
+        <nav class="nav-links" aria-label="Primary">
+          <button class="nav-item active" id="tasksNavBtn" data-view="tasks" type="button">
+            <svg class="nav-ico" aria-hidden="true"><use href="#i-tasks"/></svg>
+            <span class="nav-label">Tasks</span>
+            <span class="status-dot nav-dot hidden" id="activeTaskNavDot"></span>
           </button>
-          <button class="icon-btn mobile-only" id="mobileCloseBtn" type="button" title="Close menu" aria-label="Close menu">✕</button>
+          <button class="nav-item" data-view="approvals" type="button">
+            <svg class="nav-ico" aria-hidden="true"><use href="#i-approvals"/></svg>
+            <span class="nav-label">Approvals</span>
+            <span class="nav-badge hidden" id="approvalsBadge">0</span>
+          </button>
+          <button class="nav-item" data-view="desktop" type="button">
+            <svg class="nav-ico" aria-hidden="true"><use href="#i-desktop"/></svg>
+            <span class="nav-label">Desktop</span>
+            <span class="status-dot nav-dot" id="desktopNavDot"></span>
+          </button>
+          <button class="nav-item" data-view="connectors" type="button">
+            <svg class="nav-ico" aria-hidden="true"><use href="#i-connectors"/></svg>
+            <span class="nav-label">Connectors</span>
+            <span class="nav-pill" id="connectorsCountPill">0</span>
+          </button>
+          <button class="nav-item" data-view="memory" type="button">
+            <svg class="nav-ico" aria-hidden="true"><use href="#i-memory"/></svg>
+            <span class="nav-label">Memory</span>
+          </button>
+          <button class="nav-item" data-view="harness" type="button">
+            <svg class="nav-ico" aria-hidden="true"><use href="#i-settings"/></svg>
+            <span class="nav-label">Settings</span>
+          </button>
+        </nav>
+
+        <div class="footer-actions">
+          <button class="icon-btn" id="remoteAccessBtn" type="button" title="Remote access is off" aria-label="Remote access">
+            <svg aria-hidden="true"><use href="#i-remote"/></svg>
+            <span class="status-dot rail-dot hidden" id="remoteAccessDot"></span>
+          </button>
+          <button class="icon-btn" id="collapseSidebarBtn" type="button" title="Show or hide the task list" aria-label="Show or hide the task list">
+            <svg aria-hidden="true"><use href="#i-panel"/></svg>
+          </button>
+          <button class="icon-btn" id="themeBtn" type="button" title="Switch between dark and light" aria-label="Switch between dark and light">
+            <svg aria-hidden="true"><use href="#i-theme"/></svg>
+          </button>
+          <button class="icon-btn hidden" id="logoutBtn" type="button" title="Sign out" aria-label="Sign out">
+            <svg aria-hidden="true"><use href="#i-logout"/></svg>
+          </button>
         </div>
       </div>
 
-      <button class="new-task-btn" id="newTaskBtn" type="button" title="Start a new task">
-        <svg class="nav-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 5v14M5 12h14"/>
-        </svg>
-        <span class="nav-label">New task</span>
-      </button>
-
-      <nav class="nav-links" aria-label="Primary">
-        <button class="nav-item active" id="tasksNavBtn" data-view="tasks" type="button" title="Tasks &amp; Chat">
-          <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-          </svg>
-          <span class="nav-label">Tasks</span>
-          <span class="status-dot nav-dot hidden" id="activeTaskNavDot"></span>
-        </button>
-        <button class="nav-item" data-view="approvals" type="button" title="Approvals">
-          <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M9 11l3 3L22 4"/>
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
-          </svg>
-          <span class="nav-label">Approvals</span>
-          <span class="nav-badge hidden" id="approvalsBadge">0</span>
-        </button>
-        <button class="nav-item" data-view="desktop" type="button" title="Virtual Desktop">
-          <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-            <rect x="2" y="3" width="20" height="14" rx="2"/>
-            <path d="M8 21h8M12 17v4"/>
-          </svg>
-          <span class="nav-label">Virtual Desktop</span>
-          <span class="status-dot nav-dot" id="desktopNavDot"></span>
-        </button>
-        <button class="nav-item" data-view="connectors" type="button" title="Connectors &amp; Bridges">
-          <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6M4.93 19.07l4.24-4.24M14.83 9.17l4.24-4.24"/>
-          </svg>
-          <span class="nav-label">Connectors</span>
-          <span class="nav-pill" id="connectorsCountPill">0</span>
-        </button>
-        <button class="nav-item" data-view="memory" type="button" title="Memory &amp; Skills">
-          <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          </svg>
-          <span class="nav-label">Memory &amp; Skills</span>
-        </button>
-        <button class="nav-item" data-view="harness" type="button" title="Settings">
-          <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.13H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-          <span class="nav-label">Settings</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-section-label">Recent Tasks</div>
-      <div class="task-list" id="taskList" role="list"></div>
-
-      <div class="sidebar-footer">
-        <div class="footer-status" title="Active model &amp; OS sandbox">
-          <span class="status-dot" id="sandboxDot"></span>
-          <span class="nav-label" id="sandboxFooter">Connecting…</span>
+      <div class="task-pane">
+        <div class="pane-head">
+          <h2 class="pane-title">Tasks</h2>
+          <div class="sidebar-top-actions">
+            <button class="new-task-btn" id="newTaskBtn" type="button">
+              <svg aria-hidden="true"><use href="#i-plus"/></svg>
+              <span>New task</span>
+            </button>
+            <button class="icon-btn mobile-only" id="mobileCloseBtn" type="button" title="Close menu" aria-label="Close menu">
+              <svg aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+          </div>
         </div>
-        <div class="footer-actions">
-          <button class="icon-btn hidden" id="logoutBtn" type="button" title="Sign out" aria-label="Sign out">⎋</button>
-          <button class="icon-btn" id="themeBtn" type="button" title="Toggle Light/Dark theme" aria-label="Toggle Light/Dark theme">◐</button>
+
+        <div class="task-filter" id="taskFilter" role="group" aria-label="Filter tasks">
+          <button class="filter-btn active" data-task-filter="all" type="button" aria-pressed="true">All <span class="filter-count" id="filterCountAll">0</span></button>
+          <button class="filter-btn" data-task-filter="active" type="button" aria-pressed="false">Active <span class="filter-count" id="filterCountActive">0</span></button>
+          <button class="filter-btn" data-task-filter="attention" type="button" aria-pressed="false">Needs you <span class="filter-count" id="filterCountAttention">0</span></button>
+        </div>
+
+        <div class="task-list" id="taskList" role="list"></div>
+
+        <div class="sidebar-footer">
+          <div class="footer-status" title="Active model and sandbox">
+            <span class="status-dot" id="sandboxDot"></span>
+            <span class="footer-status-text" id="sandboxFooter">Connecting</span>
+          </div>
         </div>
       </div>
     </aside>
 
-    <main class="main">
-      <!-- Mobile Header -->
+    <main class="main" id="mainContent">
       <header class="mobile-header">
         <button class="icon-btn" id="mobileMenuBtn" type="button" aria-label="Open menu">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="4" y1="8" x2="20" y2="8"/>
-            <line x1="4" y1="16" x2="20" y2="16"/>
-          </svg>
+          <svg aria-hidden="true"><use href="#i-menu"/></svg>
         </button>
-        <button class="mobile-model-pill" id="mobileModelPill" type="button" title="Choose model and execution profile">
+        <button class="mobile-model-pill" id="mobileModelPill" type="button" title="Choose model and depth">
           <span id="mobileModelLabel">soma</span>
-          <span class="muted">▾</span>
+          <svg aria-hidden="true"><use href="#i-chevron"/></svg>
         </button>
         <div class="mobile-header-right">
-          <button class="icon-btn mobile-desktop-btn" id="mobileDesktopBtn" type="button" title="Virtual Desktop" aria-label="Virtual Desktop">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-              <rect x="2" y="3" width="20" height="14" rx="2"/>
-              <path d="M8 21h8M12 17v4"/>
-            </svg>
+          <button class="icon-btn mobile-desktop-btn" id="mobileDesktopBtn" type="button" title="Desktop" aria-label="Desktop">
+            <svg aria-hidden="true"><use href="#i-desktop"/></svg>
             <span class="status-dot mobile-corner-dot" id="mobileDesktopDot"></span>
           </button>
           <button class="icon-btn" id="mobileNewTaskBtn" type="button" title="New task" aria-label="New task">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 5v14M5 12h14"/>
-            </svg>
+            <svg aria-hidden="true"><use href="#i-plus"/></svg>
           </button>
         </div>
       </header>
@@ -141,57 +151,55 @@
         <header class="topbar hidden" id="taskTopbar">
           <div class="topbar-left">
             <h1 class="task-title" id="taskTitle">Task</h1>
-            <button class="icon-btn icon-btn-sm" id="renameTaskBtn" type="button" title="Rename task" aria-label="Rename task">✎</button>
+            <button class="icon-btn icon-btn-sm" id="renameTaskBtn" type="button" title="Rename task" aria-label="Rename task">
+              <svg aria-hidden="true"><use href="#i-edit"/></svg>
+            </button>
             <span class="pill hidden" id="taskStatusPill"></span>
-            <select class="select-input select-compact hidden" id="branchSelect" aria-label="Select branch version"></select>
+            <select class="select-input select-compact hidden" id="branchSelect" aria-label="Branch"></select>
           </div>
           <div class="topbar-actions" id="taskActions">
-            <button class="btn-danger hidden" id="stopBtn" type="button" title="Stop running task">Stop</button>
-            <button class="btn-primary hidden" id="resumeBtn" type="button" title="Resume paused or stopped task">Resume</button>
-            <button class="btn-secondary hidden" id="detailsBtn" type="button" title="Show token cache &amp; workspace details">Details ▾</button>
-            <button class="btn-secondary hidden" id="forkBtn" type="button" title="Create an isolated branch from the latest step">Branch</button>
-            <button class="btn-secondary hidden" id="verifyBtn" type="button" title="Cryptographically verify every recorded step hash">Audit Replay</button>
-            <button class="btn-secondary" id="splitDesktopBtn" type="button" title="Toggle Live Virtual Desktop split view">
+            <button class="btn-primary hidden" id="resumeBtn" type="button" title="Continue this task from where it stopped">Resume</button>
+            <button class="btn-secondary hidden" id="forkBtn" type="button" title="Create a separate branch from the latest step">Branch</button>
+            <button class="btn-secondary hidden" id="verifyBtn" type="button" title="Recompute every recorded step hash and compare">Verify replay</button>
+            <button class="btn-secondary" id="splitDesktopBtn" type="button" title="Show the agent's desktop beside this task">
               <span class="status-dot" id="splitDesktopDot"></span>
               <span>Desktop</span>
             </button>
+            <button class="btn-secondary hidden" id="detailsBtn" type="button" title="Show or hide the inspector" aria-label="Show or hide the inspector">
+              <svg aria-hidden="true"><use href="#i-inspector"/></svg>
+            </button>
+            <button class="btn-danger hidden" id="stopBtn" type="button" title="Stop the running task">Stop</button>
           </div>
         </header>
 
-        <div class="details-drawer hidden" id="detailsDrawer"></div>
-        <div class="task-banner hidden" id="workspaceChangesBar"></div>
-        <div class="task-banner warn-banner hidden" id="inlineApprovalsBar"></div>
-
         <div class="tasks-workspace" id="tasksWorkspace">
           <div class="tasks-stage empty-mode" id="tasksStage">
-            <button class="floating-desktop-pill" id="floatingDesktopBtn" type="button" title="Toggle Virtual Desktop split view">
-              <span class="status-dot" id="floatingDesktopDot"></span>
-              <span>Virtual Desktop</span>
-            </button>
-
             <div class="hero-empty" id="heroEmpty">
-              <div class="hero-sparkle mobile-only" aria-hidden="true">
-                <svg viewBox="0 0 36 36" width="38" height="38">
-                  <path d="M18 3L21.6 14.4L33 18L21.6 21.6L18 33L14.4 21.6L3 18L14.4 14.4L18 3Z" fill="url(#heroSparkleGrad)"/>
-                  <defs>
-                    <linearGradient id="heroSparkleGrad" x1="3" y1="3" x2="33" y2="33" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="#4285f4"/>
-                      <stop offset="50%" stop-color="#a855f7"/>
-                      <stop offset="100%" stop-color="#38bdf8"/>
-                    </linearGradient>
-                  </defs>
-                </svg>
+              <div class="hero-head">
+                <h2 class="hero-title">Start a task</h2>
+                <button class="btn-secondary btn-sm" id="heroInspectorBtn" type="button" title="Show or hide this instance's status and the desktop preview">
+                  <svg aria-hidden="true"><use href="#i-inspector"/></svg>
+                  <span>Status</span>
+                </button>
+                <button class="floating-desktop-pill" id="floatingDesktopBtn" type="button" title="Show the agent's desktop beside this task">
+                  <span class="status-dot" id="floatingDesktopDot"></span>
+                  <span>Desktop</span>
+                </button>
               </div>
-              <h2 class="hero-title">Where should we start?</h2>
-              <p class="hero-sub" id="heroSubtitle">Run coding, research, or browser tasks safely inside an isolated sandbox.</p>
+              <p class="hero-sub" id="heroSubtitle">Describe what you want done. soma records every step, and you review its changes before they reach your project.</p>
               <div class="hero-setup-callout hidden" id="heroSetupCallout"></div>
+
+              <div class="setup hidden" id="setupWizard"></div>
+
               <div class="starter-chips" id="starterChips">
                 <button class="starter-chip" type="button" data-prompt="Explore this workspace and summarize how it is structured.">Summarize this project</button>
-                <button class="starter-chip" type="button" data-prompt="Run the test suite, diagnose any failures, and propose a fix.">Run &amp; fix tests</button>
-                <button class="starter-chip" type="button" data-prompt="Audit recent changes for bugs, edge cases, or security issues.">Review code &amp; security</button>
+                <button class="starter-chip" type="button" data-prompt="Run the test suite, diagnose any failures, and propose a fix.">Run the tests and fix failures</button>
+                <button class="starter-chip" type="button" data-prompt="Audit recent changes for bugs, edge cases, or security issues.">Review recent changes</button>
                 <button class="starter-chip" type="button" data-prompt="Build a clean prototype feature in an isolated workspace so I can review the diff.">Prototype a feature</button>
               </div>
             </div>
+
+            <div class="insp-notice hidden" id="inspNotice" role="status"></div>
 
             <div class="scroll-area hidden" id="timelineScroll">
               <div class="feed" id="timeline"></div>
@@ -200,23 +208,22 @@
             <footer class="composer-wrap" id="composerWrap">
               <div class="composer-shell">
                 <div class="composer-popover hidden" id="composerToolsMenu">
-                  <div class="popover-section-label">Tools &amp; Workspace</div>
+                  <div class="popover-section-label">Tools and workspace</div>
                   <button class="popover-item" id="quickDesktopToggle" type="button">
-                    <span>Virtual Desktop</span>
+                    <span>Desktop beside this task</span>
                     <span class="muted" id="quickDesktopState">Stopped</span>
                   </button>
                   <button class="popover-item" id="quickOpenConnectors" type="button">
-                    <span>Connectors &amp; Bridges</span>
+                    <span>Connectors and bridges</span>
                     <span class="muted" id="quickConnectorsCount">0 active</span>
                   </button>
                   <button class="popover-item" id="quickOpenHarness" type="button">
                     <span>Settings</span>
-                    <span class="muted">→</span>
                   </button>
                 </div>
 
                 <div class="composer-popover composer-popover-right hidden" id="composerModeMenu">
-                  <div class="popover-section-label">Execution Depth</div>
+                  <div class="popover-section-label">Depth</div>
                   <button class="popover-item" data-profile="worker" type="button">
                     <span>Worker</span>
                     <span class="muted">Fast, scoped</span>
@@ -228,102 +235,133 @@
                 </div>
 
                 <form class="composer" id="goalForm">
-                  <button class="composer-icon-btn" id="composerPlusBtn" type="button" title="Tools &amp; connectors" aria-label="Tools and connectors">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M12 5v14M5 12h14"/>
-                    </svg>
-                  </button>
                   <textarea
                     id="goalInput"
                     class="composer-input"
                     rows="1"
-                    placeholder="Ask soma to build, debug, or browse… (Shift+Enter for new line)"
-                    aria-label="Task goal"
+                    placeholder="Describe a task for soma"
+                    aria-label="Task or reply" title="Enter sends. Shift+Enter adds a new line."
                   ></textarea>
-                  <select class="mode-pill model-select-pill" id="composerAccountSel" title="Choose AI model (or Auto by role)" aria-label="Select model profile"></select>
-                  <button class="mode-pill" id="composerModeBtn" type="button" title="Choose execution depth">
-                    <span class="mode-dot"></span>
-                    <span id="composerModeLabel">Worker</span>
-                    <span class="muted">▾</span>
-                  </button>
-                  <button class="send-pill-btn" id="startBtn" type="submit" title="Send (Enter)" aria-label="Send">
-                    <svg id="sendBtnIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
-                      <path d="M5 12h14M13 5l7 7-7 7"/>
-                    </svg>
-                  </button>
+                  <div class="composer-bar">
+                    <button class="composer-icon-btn" id="composerPlusBtn" type="button" title="Tools and workspace" aria-label="Tools and workspace">
+                      <svg aria-hidden="true"><use href="#i-plus"/></svg>
+                    </button>
+                    <select class="mode-pill model-select-pill" id="composerAccountSel" title="Model" aria-label="Model"></select>
+                    <button class="mode-pill" id="composerModeBtn" type="button" title="Depth">
+                      <span id="composerModeLabel">Worker</span>
+                      <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+                    </button>
+                    <span class="composer-keys">Enter to send</span>
+                    <button class="send-pill-btn" id="startBtn" type="submit" title="Send (Enter)">
+                      <span class="send-label">Send</span>
+                      <span class="stop-label">Stop</span>
+                      <svg id="sendBtnIcon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12h14M13 5l7 7-7 7"/>
+                      </svg>
+                    </button>
+                  </div>
                 </form>
               </div>
               <div class="composer-hint hidden" id="composerHint"></div>
             </footer>
           </div>
 
-          <!-- Live Virtual Desktop Split Panel -->
+          <!-- Inspector: what this task needs, where it stands, what it changed -->
+          <aside class="inspector" id="inspector" aria-label="Task inspector">
+            <section class="insp-panel" id="deskPreviewPanel">
+              <div class="insp-head">
+                <span>Desktop</span>
+                <span class="pill" id="deskPreviewPill">Stopped</span>
+              </div>
+              <div class="insp-body">
+                <div class="desk-preview hidden" id="deskPreviewBox">
+                  <iframe id="deskPreviewFrame" class="desktop-frame" title="Live preview of the agent's desktop" tabindex="-1"></iframe>
+                  <button class="desk-preview-open" id="deskPreviewOpen" type="button" title="Open the desktop beside this task" aria-label="Open the desktop beside this task">
+                    <span class="desk-preview-hint">Open larger</span>
+                  </button>
+                </div>
+                <div class="desk-preview-empty" id="deskPreviewEmpty">
+                  <span class="insp-text">Nothing to show until the agent's desktop is running.</span>
+                  <button class="btn-secondary btn-sm" id="deskPreviewLaunch" type="button">Launch</button>
+                </div>
+              </div>
+            </section>
+            <section class="insp-panel task-banner warn-banner hidden" id="inlineApprovalsBar"></section>
+            <section class="insp-panel hidden" id="runStatusPanel"></section>
+            <section class="insp-panel task-banner hidden" id="workspaceChangesBar"></section>
+            <section class="insp-panel details-drawer hidden" id="detailsDrawer"></section>
+            <section class="insp-panel hidden" id="instancePanel"></section>
+          </aside>
+
+          <!-- Agent desktop beside the task -->
           <aside class="desktop-split hidden" id="desktopSplitPane">
             <div class="desktop-split-head">
               <div class="connector-title-row">
                 <span class="status-dot" id="splitPaneDot"></span>
-                <span class="connector-name">Agent Virtual Desktop</span>
+                <span class="connector-name">Agent desktop</span>
               </div>
               <div class="connector-actions">
-                <button class="btn-secondary btn-sm hidden" id="splitTakeOverBtn" type="button" title="Take over mouse &amp; keyboard control">Take Over</button>
-                <button class="btn-secondary btn-sm" id="splitExpandDesktopBtn" type="button" title="Open full view">Full View</button>
-                <button class="icon-btn" id="splitCloseBtn" type="button" title="Close split view">✕</button>
+                <button class="btn-secondary btn-sm hidden" id="splitTakeOverBtn" type="button" title="Take over mouse and keyboard">Take over</button>
+                <button class="btn-secondary btn-sm" id="splitExpandDesktopBtn" type="button" title="Open the full desktop view">Full view</button>
+                <button class="icon-btn" id="splitCloseBtn" type="button" title="Close" aria-label="Close desktop panel">
+                  <svg aria-hidden="true"><use href="#i-close"/></svg>
+                </button>
               </div>
             </div>
             <div class="desktop-split-body">
               <div class="desktop-placeholder compact hidden" id="splitPlaceholder">
-                <p>Virtual Desktop is stopped.</p>
-                <button class="btn-primary btn-sm" id="splitLaunchCta" type="button">Launch Desktop</button>
+                <p>The desktop is stopped.</p>
+                <button class="btn-primary btn-sm" id="splitLaunchCta" type="button">Launch desktop</button>
               </div>
-              <iframe id="splitDesktopFrame" class="desktop-frame hidden" title="Live Agent Virtual Desktop"></iframe>
-              <div class="desktop-shield hidden" id="splitDesktopShield" title="View-only mode — click Take Over to control">
-                <span class="desktop-shield-pill">View-Only (Agent Control)</span>
+              <iframe id="splitDesktopFrame" class="desktop-frame hidden" title="Live agent desktop"></iframe>
+              <div class="desktop-shield hidden" id="splitDesktopShield" title="View only. Take over to control.">
+                <span class="desktop-shield-pill">View only, the agent is in control</span>
               </div>
             </div>
           </aside>
         </div>
       </section>
 
-      <!-- View: Virtual Desktop -->
+      <!-- View: Desktop -->
       <section class="view hidden" id="viewDesktop">
         <header class="topbar">
           <div class="topbar-left">
-            <h1 class="task-title">Agent Virtual Desktop</h1>
+            <h1 class="task-title">Agent desktop</h1>
             <span class="pill" id="desktopStatusPill">Stopped</span>
-            <span class="pill hidden" id="desktopControlPill">View-Only (Agent Control)</span>
+            <span class="pill hidden" id="desktopControlPill">View only</span>
           </div>
           <div class="topbar-actions">
             <select class="select-input" id="desktopResSelect" aria-label="Resolution">
-              <option value="1280x800">1280×800</option>
-              <option value="1920x1080">1920×1080</option>
-              <option value="1024x768">1024×768</option>
+              <option value="1280x800">1280 × 800</option>
+              <option value="1920x1080">1920 × 1080</option>
+              <option value="1024x768">1024 × 768</option>
             </select>
-            <select class="select-input" id="desktopNetSelect" aria-label="Network mode">
-              <option value="bridge">Internet Access (Bridge)</option>
-              <option value="none">Offline / Airgapped</option>
+            <select class="select-input" id="desktopNetSelect" aria-label="Network">
+              <option value="bridge">Internet access</option>
+              <option value="none">Offline</option>
             </select>
-            <button class="btn-secondary hidden" id="desktopTakeOverBtn" type="button">Take Over</button>
-            <button class="btn-primary" id="desktopStartBtn" type="button">Launch Desktop</button>
-            <button class="btn-danger hidden" id="desktopStopBtn" type="button">Stop Desktop</button>
-            <a class="btn-secondary hidden" id="desktopPopoutLink" href="#" target="_blank" rel="noopener">Pop Out ↗</a>
+            <button class="btn-secondary hidden" id="desktopTakeOverBtn" type="button">Take over</button>
+            <button class="btn-primary" id="desktopStartBtn" type="button">Launch desktop</button>
+            <a class="btn-secondary hidden" id="desktopPopoutLink" href="#" target="_blank" rel="noopener">Open in new tab</a>
+            <button class="btn-danger hidden" id="desktopStopBtn" type="button">Stop desktop</button>
           </div>
         </header>
 
         <div class="desktop-stage" id="desktopStage">
           <div class="desktop-placeholder" id="desktopPlaceholder">
-            <div class="desktop-placeholder-icon">🖥️</div>
-            <h2>Isolated Agent Virtual Desktop</h2>
-            <p>Spin up a sandboxed Ubuntu XFCE desktop with Chromium and Playwright. Once running, soma automatically connects desktop control tools so it can see and interact with the screen.</p>
+            <svg class="desktop-placeholder-icon" aria-hidden="true"><use href="#i-desktop"/></svg>
+            <h2>A sandboxed desktop for the agent</h2>
+            <p>Launch an isolated Ubuntu desktop with Chromium and Playwright. Once it is running, soma can see the screen and use the mouse and keyboard, and you can watch or take over.</p>
             <div class="desktop-meta-row" id="desktopMetaRow"></div>
           </div>
           <iframe
             id="desktopFrame"
             class="desktop-frame hidden"
-            title="Agent Virtual Desktop (noVNC)"
+            title="Agent desktop"
             allow="clipboard-read; clipboard-write"
           ></iframe>
-          <div class="desktop-shield hidden" id="desktopShield" title="View-only mode — click Take Over to control">
-            <span class="desktop-shield-pill">View-Only · Click Take Over to control</span>
+          <div class="desktop-shield hidden" id="desktopShield" title="View only. Take over to control.">
+            <span class="desktop-shield-pill">View only. Take over to control.</span>
           </div>
         </div>
       </section>
@@ -334,16 +372,16 @@
           <div class="topbar-left">
             <h1 class="task-title">Connectors</h1>
             <div class="subtabs" role="tablist">
-              <button class="subtab active" data-conn-tab="installed" type="button">Installed MCPs</button>
-              <button class="subtab" data-conn-tab="presets" type="button">Browse Catalog</button>
-              <button class="subtab" data-conn-tab="bridges" type="button">Channel Bridges</button>
+              <button class="subtab active" data-conn-tab="installed" type="button">Installed</button>
+              <button class="subtab" data-conn-tab="presets" type="button">Catalog</button>
+              <button class="subtab" data-conn-tab="bridges" type="button">Channel bridges</button>
             </div>
           </div>
           <div class="topbar-actions">
-            <input id="connectorSearch" class="search-input" type="search" placeholder="Search connectors…" aria-label="Search connectors">
+            <input id="connectorSearch" class="search-input" type="search" placeholder="Search connectors" aria-label="Search connectors">
             <div class="topbar-actions" id="mcpHeaderActions">
-              <button class="btn-secondary" id="importMcpBtn" type="button">Import Config</button>
-              <button class="btn-primary" id="addCustomMcpBtn" type="button">+ Custom MCP</button>
+              <button class="btn-secondary" id="importMcpBtn" type="button">Import config</button>
+              <button class="btn-primary" id="addCustomMcpBtn" type="button">Add custom server</button>
             </div>
           </div>
         </header>
@@ -353,15 +391,15 @@
         </div>
       </section>
 
-      <!-- View: Settings (Harness Setup & Control) -->
+      <!-- View: Settings -->
       <section class="view hidden" id="viewHarness">
         <header class="topbar">
           <div class="topbar-left">
             <h1 class="task-title">Settings</h1>
             <div class="subtabs" role="tablist">
-              <button class="subtab active" data-harness-tab="provider" type="button">Models &amp; Providers</button>
-              <button class="subtab" data-harness-tab="sandbox" type="button">Sandbox &amp; Embeddings</button>
-              <button class="subtab" data-harness-tab="remote" type="button">Remote Access</button>
+              <button class="subtab active" data-harness-tab="provider" type="button">Models</button>
+              <button class="subtab" data-harness-tab="sandbox" type="button">Sandbox and embeddings</button>
+              <button class="subtab" data-harness-tab="remote" type="button">Remote access</button>
               <button class="subtab" data-harness-tab="triggers" type="button">Automations</button>
             </div>
           </div>
@@ -385,26 +423,26 @@
           </div>
         </header>
         <div class="scroll-area">
-          <div class="feed" id="approvalsFeed"></div>
+          <div class="feed wide-feed" id="approvalsFeed"></div>
         </div>
       </section>
 
-      <!-- View: Memory & Skills -->
+      <!-- View: Memory and skills -->
       <section class="view hidden" id="viewMemory">
         <header class="topbar">
           <div class="topbar-left">
-            <h1 class="task-title">Memory &amp; Skills</h1>
+            <h1 class="task-title">Memory and skills</h1>
           </div>
           <div class="topbar-actions">
             <input
               id="memorySearch"
               class="search-input"
               type="search"
-              placeholder="Filter rules and skills…"
+              placeholder="Filter rules and skills"
               aria-label="Filter rules and skills"
             >
-            <button class="btn-secondary" id="addMemoryBtn" type="button">+ Add Memory</button>
-            <button class="btn-primary" id="newSkillBtn" type="button">+ New Skill</button>
+            <button class="btn-secondary" id="addMemoryBtn" type="button">Add memory</button>
+            <button class="btn-primary" id="newSkillBtn" type="button">New skill</button>
           </div>
         </header>
         <div class="scroll-area">
@@ -420,7 +458,9 @@
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite">
     <span id="toastText"></span>
-    <button class="toast-close" id="toastCloseBtn" type="button" aria-label="Dismiss notification">✕</button>
+    <button class="toast-close" id="toastCloseBtn" type="button" aria-label="Dismiss notification">
+      <svg aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
   </div>
 
   <script src="/static/app.js?v=__SOMA_VER__"></script>
