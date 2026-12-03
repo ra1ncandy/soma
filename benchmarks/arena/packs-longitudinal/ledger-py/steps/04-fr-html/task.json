@@ -1,0 +1,6 @@
+{
+  "id": "ledger-py.04-fr-html",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "Our first French customer starts next month. Add the French tax codes FR-STD (20%), FR-RED (5.5%) and FR-SUPER (2.1%) so lines can use them, and add an `html` export format so they can email invoices. `export.to_html(inv)` returns a complete HTML document starting with `<!DOCTYPE html>`, with `<title>Invoice NUMBER</title>` and `<h1>Invoice NUMBER</h1>`. A `<table class=\"lines\">` has one row per line, written `<tr><td>description</td><td>quantity</td><td>unit price</td><td>tax code</td><td>line total</td></tr>` (descriptions HTML-escaped; amounts as people write them in the invoice's currency, e.g. 12.50 for EUR and 1250 for JPY). A `<table class=\"totals\">` follows with `<tr><th>Subtotal</th><td>...</td></tr>`, then one `<tr><th>Tax 20%</th><td>...</td></tr>` row for each non-zero rate in the tax breakdown in ascending order of rate (the label shows the rate the way the text invoice does, e.g. `Tax 5.5%`), then `<tr><th>Total</th><td>...</td></tr>`. It must come out of `export_all` under the name \"html\" and be writable with `python3 -m ledgerkit export`. Add tests."
+}

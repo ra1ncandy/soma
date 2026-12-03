@@ -1,0 +1,1 @@
+Rule config keys are validated against SCHEMA in schema.py, so renaming a rule field means changing rules.py, schema.py, config/rules.json and regenerating docs/RULES.md with tools/gen_docs.py. The field is now window_seconds (was window) on ThresholdRule and AbsenceRule and in rule configs; old configs with `window` are rejected by loader.build_rules.

@@ -1,0 +1,6 @@
+{
+  "id": "ledger-py.01-tax-rounding",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "Invoice INV-2041 for a customer in Germany came out a cent short on tax: three small lines of 0.33 at 19% gave 0.18 tax where the pooled 0.99 gives 0.19. Fix the tax arithmetic in ledgerkit's totals module so that `tax_breakdown(inv)` works out the tax for each tax rate once, on the sum of all lines that carry that rate, rounded to a whole minor unit with the library's usual rounding rule (credit lines with negative amounts follow the same rule). It still returns `{rate_bp: tax}` with an entry for every rate present on the invoice, including 0, and `tax_total` and `total` keep working on top of it. Add tests for the cases you fixed."
+}

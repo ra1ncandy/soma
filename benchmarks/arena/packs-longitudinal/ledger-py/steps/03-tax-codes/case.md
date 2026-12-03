@@ -1,0 +1,1 @@
+src/ledgerkit/rates.py is generated from data/tax_rates.csv: edit the csv, then run `python3 tools/gen_rates.py`; tools/check.py fails when they are out of sync. A Line carries a tax_code resolved through tax.lookup and rates.RATES, and totals.tax_breakdown stays keyed by rate in basis points.

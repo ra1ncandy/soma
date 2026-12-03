@@ -1,0 +1,1 @@
+ledgerkit's tests only run through `python3 tools/check.py`; plain unittest discover cannot import src/ledgerkit. Amounts are integer minor units, and rounding in totals.py goes through money.round_div, which rounds exact halves to even, never round() or floats. Tax is rounded once per rate group in tax_breakdown.

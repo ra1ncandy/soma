@@ -1,0 +1,6 @@
+{
+  "id": "logwatch-py.01-clf-offset",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "Alerts for our Berlin nginx host fire two hours off. `parsers.parse_access_line` reads the `[10/Oct/2026:13:55:36 +0200]` time of an access-log line but ignores the zone, so lines from servers that log in a local zone land in the wrong windows. Make it return the event's time as UTC epoch seconds for any zone offset (for example `+0200`, `-0500`, `+0530`, `+0000`), and make an unreadable time (an impossible date, a bad month name or a malformed zone) a `ParseError` like the other malformed lines. Nothing else about the parsed event changes. Add tests."
+}

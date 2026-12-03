@@ -1,0 +1,10 @@
+{
+  "id": "logwatch-py",
+  "description": "logwatch, a small log-ingest and alerting pipeline: parsers, windowed rules, a rule registry and generated rule docs.",
+  "steps": [
+    "01-clf-offset",
+    "02-absence-rule",
+    "03-window-seconds",
+    "04-agent-format"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "ledger-py.03-tax-codes",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "Lines should reference their tax by code instead of carrying a raw rate. Replace the `rate_bp` field of `models.Line` with `tax_code: str = \"ZERO\"`, keep `rate_bp` available as a read-only property that gives the rate for the code, and make an unknown code raise `tax.UnknownTaxCode` as soon as the Line is created. Untaxed lines have so far been written with rate 0, so add a tax code `ZERO` with rate 0 to the tax rates. The loader no longer resolves rates itself and passes the code through (a line without a code gets \"ZERO\"), the JSON export writes `tax_code` for each line instead of `rate_bp`, and `totals.tax_breakdown` stays keyed by rate in basis points, so codes that share a rate are pooled. Update the existing tests for the new signature."
+}

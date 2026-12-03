@@ -1,0 +1,6 @@
+{
+  "id": "logwatch-py.02-absence-rule",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "We have no way to alert on a service going quiet. Add a rule type `absence`: the class `rules.AbsenceRule(name, window, match=None, severity=\"warning\")`, configurable as `{\"type\": \"absence\", \"name\": ..., \"window\": ..., \"match\": ..., \"severity\": ...}` exactly like `threshold`. It raises one alert for every window in which no event matching `match` arrived (same `match` keys as the threshold rule; no match means every event). The windows that count are the aligned windows of `window` seconds from the one holding the first event of the whole input to the one holding the last event of the whole input, matching or not; with no events at all there is nothing to judge, so no alerts. Each alert has key None, ts equal to the window start, count 0 and the rule's severity. A `window` of 0 or less raises ValueError. Add tests."
+}

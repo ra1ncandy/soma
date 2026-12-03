@@ -1,0 +1,1 @@
+New export formats must be added in two places: the EXPORTERS dict in export.py and ENABLED_FORMATS in config.py; export_all and `ledgerkit export` skip a format missing from ENABLED_FORMATS. Export amounts are written with money.format_minor, which respects the currency exponent (JPY none, KWD three). tools/check.py runs the tests.

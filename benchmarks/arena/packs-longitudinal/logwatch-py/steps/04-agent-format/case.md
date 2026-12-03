@@ -1,0 +1,1 @@
+Log formats are registered in the PARSERS dict in parsers.py, and ingest.read_lines sorts the events by ts. lwagent is the only millisecond source: convert with timeutil.from_millis, which floors to whole seconds. Agent retries are dropped in ingest.read_lines on (host, level, ms, message), keeping the original ms in Event.fields.

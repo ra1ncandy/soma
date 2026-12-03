@@ -1,0 +1,6 @@
+{
+  "id": "ledger-py.02-csv-export",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "Customers want their invoices as CSV for spreadsheets. Add a `csv` export format: `export.to_csv(inv)` returns text whose first line is `number,description,quantity,unit_price,line_total`, followed by one row per invoice line with the invoice number repeated on every row. Prices and line totals are decimal amounts in the invoice's currency as people write them (12.50 for EUR, 1250 for JPY, a leading minus for credits). Write it with the csv module's default quoting and `\\n` line endings. The format must come out of `export.export_all(inv)` under the name \"csv\" like the existing ones, and `python3 -m ledgerkit export` must be able to write it. Add tests."
+}

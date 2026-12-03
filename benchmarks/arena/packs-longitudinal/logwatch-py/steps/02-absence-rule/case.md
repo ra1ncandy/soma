@@ -1,0 +1,1 @@
+A rule type is registered in two places: RULE_TYPES in logwatch/rules.py and SCHEMA in logwatch/schema.py; loader.build_rules silently skips types missing from SCHEMA. docs/RULES.md is generated from both with `python3 tools/gen_docs.py`, and check_docs fails when it is stale. Windows are half-open buckets from timeutil.bucket_start.

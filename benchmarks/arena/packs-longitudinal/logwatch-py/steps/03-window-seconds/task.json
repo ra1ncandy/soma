@@ -1,0 +1,6 @@
+{
+  "id": "logwatch-py.03-window-seconds",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "The `window` argument of the rules is ambiguous (someone wrote minutes in a config). Rename it to `window_seconds` everywhere: the `ThresholdRule` and `AbsenceRule` constructors (same position, so `ThresholdRule(name, window_seconds, threshold, ...)`), the attribute on the rule objects, and the key in rule configs. A config entry that still says `window` must be rejected the way any unknown field is. Behaviour is otherwise unchanged. Keep the example config and the rule documentation consistent with the new name, and update the existing tests."
+}

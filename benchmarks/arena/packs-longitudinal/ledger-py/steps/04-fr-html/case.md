@@ -1,0 +1,1 @@
+The French tax codes FR-STD, FR-RED and FR-SUPER live in data/tax_rates.csv (rates.py regenerated with tools/gen_rates.py). The html exporter was added to EXPORTERS in export.py and to ENABLED_FORMATS in config.py, escapes descriptions with html.escape and writes amounts with money.format_minor.

@@ -279,3 +279,31 @@ func TestPreviewGateUsesTheRealRelevanceGate(t *testing.T) {
 		t.Errorf("as rules, every note is in the prompt: %+v", n)
 	}
 }
+
+// The sequences shipped in the repository load, and with SOMA_ARENA_VALIDATE_PACKS=1 every
+// step's grader is shown to reject its starting files and accept its reference solution.
+func TestRepositorySequencesLoadAndValidate(t *testing.T) {
+	seqs, err := LoadSequences(filepath.Join("..", "..", "benchmarks", "arena", "packs-longitudinal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(seqs) < 2 {
+		t.Fatalf("want at least two sequences, got %d", len(seqs))
+	}
+	for _, s := range seqs {
+		if len(s.Steps) < 3 {
+			t.Errorf("%s has %d steps; a sequence needs later steps to compare", s.ID, len(s.Steps))
+		}
+	}
+	if os.Getenv("SOMA_ARENA_VALIDATE_PACKS") == "" {
+		t.Skip("set SOMA_ARENA_VALIDATE_PACKS=1 to run every step's grader")
+	}
+	for _, task := range SequenceTasks(seqs) {
+		t.Run(task.ID, func(t *testing.T) {
+			t.Parallel()
+			if v := ValidateTask(context.Background(), task); !v.OK() {
+				t.Fatalf("%+v", v)
+			}
+		})
+	}
+}

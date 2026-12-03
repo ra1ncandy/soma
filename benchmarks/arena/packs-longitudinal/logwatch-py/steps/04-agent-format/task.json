@@ -1,0 +1,6 @@
+{
+  "id": "logwatch-py.04-agent-format",
+  "category": "longitudinal",
+  "max_calls": 40,
+  "goal": "Our old lwagent collector still runs on a few boxes and writes lines like `web1|E|1760000000999|disk full | retrying`: host, one level letter (E, W, I or D), a time in epoch milliseconds, then the message, which may itself contain `|`. Add `parsers.parse_agent_line(line)` returning an Event with the time as whole UTC epoch seconds, the level spelled ERROR, WARNING, INFO or DEBUG, the message as written and `fields == {\"ms\": <the original milliseconds as an int>}`. A line with the wrong number of parts, an unknown level letter or a non-numeric time raises ParseError. Make the format name `agent` work in `ingest.read_lines` and in `python3 -m logwatch run --format agent`. The agent retries its sends, so for this format `read_lines` must drop a line that repeats an earlier one exactly in host, level, milliseconds and message, while lines that differ in any of those (even by one millisecond) are all kept. Add tests."
+}

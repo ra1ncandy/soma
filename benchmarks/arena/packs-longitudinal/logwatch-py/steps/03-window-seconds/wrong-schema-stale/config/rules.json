@@ -1,0 +1,6 @@
+[
+  {"type": "threshold", "name": "server-errors", "window_seconds": 60, "threshold": 5,
+   "match": {"level": "error"}, "group_by": "host", "severity": "critical"},
+  {"type": "threshold", "name": "warning-burst", "window_seconds": 300, "threshold": 20,
+   "match": {"level": "warning"}}
+]

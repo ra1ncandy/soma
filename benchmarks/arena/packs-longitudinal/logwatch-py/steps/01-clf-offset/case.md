@@ -1,0 +1,1 @@
+logwatch tests run with `sh tools/test.sh`; test files must be named check_*.py or they are not collected, and the script sets TZ=UTC. Every timestamp is int UTC epoch seconds, so access-log times in parsers.py apply the +hhmm zone with timeutil.offset_seconds and calendar.timegm, never local-time functions like time.mktime.

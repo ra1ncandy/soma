@@ -1,0 +1,10 @@
+{
+  "id": "ledger-py",
+  "description": "ledgerkit, a small invoicing library: tax arithmetic, export formats and a generated tax-rate table.",
+  "steps": [
+    "01-tax-rounding",
+    "02-csv-export",
+    "03-tax-codes",
+    "04-fr-html"
+  ]
+}
