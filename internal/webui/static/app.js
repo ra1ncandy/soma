@@ -1645,6 +1645,8 @@
     // Needs you: pending approvals are never hidden behind a menu.
     if (pendingForRun.length > 0) {
       const firstApp = pendingForRun[0];
+      // Approving is what resumes the task, so a second, separate Resume would only compete with it.
+      resumeBtn.classList.add("hidden");
       inlineAppBar.classList.remove("hidden");
       inlineAppBar.replaceChildren(
         panelHead("Needs you", pendingForRun.length > 1 ? pendingForRun.length : 0),
@@ -1826,7 +1828,20 @@
         el("div", { className: "insp-notice-row warn" },
           el("span", { className: "status-dot warn" }),
           el("span", { className: "insp-notice-text", text: `Needs your approval: ${firstApp.title}` }),
-          el("button", { className: "btn-secondary btn-sm", type: "button", text: "Review", onClick: () => openApprovalInspectModal(firstApp) })
+          el("button", { className: "btn-secondary btn-sm", type: "button", text: "Review", onClick: () => openApprovalInspectModal(firstApp) }),
+          el("button", {
+            className: "btn-primary btn-sm",
+            type: "button",
+            text: "Approve",
+            title: "Approve and resume the task",
+            onClick: async () => {
+              try {
+                const res = await apiPost(`/api/inbox/${encodeURIComponent(firstApp.id)}/approve`, {});
+                await refreshAll();
+                showToast(res.resumed ? "Approved. Resuming the task." : "Approved");
+              } catch (e) { showErrorToast(e); }
+            },
+          })
         )
       );
     }

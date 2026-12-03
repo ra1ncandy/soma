@@ -23,7 +23,7 @@ It is for a developer who wants an agent on their own machine or server, with th
 - **It does not beat Hermes on pass rate.** On that suite soma passed 90.4% against 95.0% on Haiku 5.5 and 96.7% against 98.9% on Sonnet 5.5.
 - **Whether memory makes later tasks go better is not measured.** The benchmark for it exists (`soma arena longitudinal`) and has not been run against a model yet.
 - **No release has been published.** Build from source for now; the installer below works from the first tagged release.
-- **Linux is the tested platform.** macOS builds and has a weaker sandbox (see [SECURITY.md](SECURITY.md)); its CI job is new and advisory. Windows works only through WSL2.
+- **Linux is the tested platform.** macOS builds and has a weaker sandbox (see [SECURITY.md](SECURITY.md)); its CI job is new and advisory. On Windows, use WSL2. Native Windows is not supported: soma starts there, and the dashboard, file tools and the Docker agent desktop work, but there is no OS sandbox, so shell commands are refused, and no Windows binary is released.
 - **Some bridges are partial.** Discord handles slash commands only; Teams and email can send but not receive.
 
 ## Install

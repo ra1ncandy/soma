@@ -11,12 +11,12 @@ web
 Confirmed by the maintainer (2026-12-03): all three audiences use the dashboard, none is secondary.
 
 - A developer running agents on their own laptop or server, at ease with terminals and diffs.
-- A small technical team sharing one soma instance over the built-in tunnel, each checking on runs.
+- A few technical people who share one soma instance over the built-in tunnel, each checking on runs. They share a single access token: soma has no separate user accounts, so everyone sees and can act on everything.
 - A non-technical person who hands off a task and reads the result, without wanting to see steps, hashes or sandboxes.
 
 ## Product Purpose
 
-soma is an open-source agent execution kernel written in Go. It runs an AI agent's work as a durable, replayable record instead of a chat transcript, inside a fail-closed OS sandbox, and checks the result with external verification before calling a task done. `soma web` is the local dashboard for it.
+soma is an open-source agent execution kernel written in Go. It runs an AI agent's work as a durable, replayable record instead of a chat transcript, inside a fail-closed OS sandbox. Where a task has external checks, soma runs them before accepting the result; where it has none, soma says the result is unchecked instead of calling it proven. `soma web` is the local dashboard for it.
 
 The dashboard has three everyday jobs, all confirmed as equally important:
 
@@ -26,7 +26,7 @@ The dashboard has three everyday jobs, all confirmed as equally important:
 
 ## Positioning
 
-Unlike a chat assistant, soma can show its work and prove it: every step is hashed and exactly replayable, risky actions wait for a person, changes land in an isolated branch workspace until applied, and "done" means an external check passed.
+Unlike a chat assistant, soma can show its work and prove it: every step is hashed and exactly replayable, risky actions wait for a person, changes land in an isolated branch workspace until applied, and every finished task states whether it was verified, checked, or left unchecked.
 
 ## Operating Context
 
