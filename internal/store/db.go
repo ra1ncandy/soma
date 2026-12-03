@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -127,8 +128,23 @@ func ensureColumn(db *sql.DB, table, column, decl string) error {
 	return err
 }
 
+// dbFileURL returns the file: URL for a database path. A Windows path ("C:\dir\project.db")
+// must become "file:///C:/dir/project.db"; left as-is, the drive letter is parsed as the URI
+// authority and SQLite rejects it.
+//
+// The drive-letter form is recognised by shape, not through the host's path package, so the same
+// code (and its test) behaves identically on every platform.
+func dbFileURL(dbPath string) url.URL {
+	p := dbPath
+	if len(p) >= 3 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') &&
+		((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) {
+		p = "/" + strings.ReplaceAll(p, "\\", "/")
+	}
+	return url.URL{Scheme: "file", Path: p}
+}
+
 func buildSQLiteDSN(dbPath string, readOnly bool) string {
-	u := url.URL{Scheme: "file", Path: dbPath}
+	u := dbFileURL(dbPath)
 	q := url.Values{}
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "foreign_keys(ON)")

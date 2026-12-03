@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T18:30:00Z",
+  "title": "Design System: soma",
+  "extensions": {
+    "themes": {
+      "note": "Dark is the default. Both themes set the same CSS custom properties; frontmatter keys prefixed light- are the values under [data-theme=\"light\"].",
+      "selector": { "dark": ":root", "light": "[data-theme=\"light\"]" },
+      "persistence": "localStorage key soma_theme; falls back to prefers-color-scheme"
+    },
+    "colorMeta": {
+      "accent": { "role": "primary", "displayName": "LilaFold Lilac", "cssVar": "--accent", "canonical": "#e9a6ff", "meaning": "Running, selected, primary action; also links, focus, caret, selection, wordmark.", "tonalRamp": ["#220a2c", "#3d1650", "#5c2379", "#7b2ea6", "#a55fd0", "#cf8cef", "#e9a6ff", "#f6dcff"] },
+      "accent-ink": { "role": "primary", "displayName": "Lilac Ink", "cssVar": "--accent-ink", "canonical": "#220a2c" },
+      "accent-bg": { "role": "primary", "displayName": "Lilac Tint", "cssVar": "--accent-bg", "canonical": "rgba(233, 166, 255, 0.11)" },
+      "wait": { "role": "secondary", "displayName": "Waiting Amber", "cssVar": "--wait", "canonical": "#f0bd6a", "meaning": "Waiting on a person.", "tonalRamp": ["#241703", "#452d04", "#684402", "#8a5800", "#b67d1c", "#d9a045", "#f0bd6a", "#fbe6c0"] },
+      "wait-ink": { "role": "secondary", "displayName": "Amber Ink", "cssVar": "--wait-ink", "canonical": "#241703" },
+      "wait-bg": { "role": "secondary", "displayName": "Amber Tint", "cssVar": "--wait-bg", "canonical": "rgba(240, 189, 106, 0.11)" },
+      "wait-seam": { "role": "secondary", "displayName": "Amber Seam", "cssVar": "--wait-seam", "canonical": "rgba(240, 189, 106, 0.42)" },
+      "ok": { "role": "tertiary", "displayName": "Verified Green", "cssVar": "--ok", "canonical": "#86d6a0", "meaning": "Verified or done.", "tonalRamp": ["#06210f", "#0d3d1f", "#145830", "#1a7340", "#3a9a5f", "#62ba80", "#86d6a0", "#cff0da"] },
+      "ok-bg": { "role": "tertiary", "displayName": "Green Tint", "cssVar": "--ok-bg", "canonical": "rgba(134, 214, 160, 0.11)" },
+      "err": { "role": "tertiary", "displayName": "Failure Red", "cssVar": "--err", "canonical": "#ff8f9c", "meaning": "Failed or destructive.", "tonalRamp": ["#2e070b", "#5a1018", "#8b1c27", "#bb2a36", "#de5361", "#f37382", "#ff8f9c", "#ffd9dd"] },
+      "err-bg": { "role": "tertiary", "displayName": "Red Tint", "cssVar": "--err-bg", "canonical": "rgba(255, 143, 156, 0.11)" },
+      "err-seam": { "role": "tertiary", "displayName": "Red Seam", "cssVar": "--err-seam", "canonical": "rgba(255, 143, 156, 0.4)" },
+      "ground": { "role": "neutral", "displayName": "Ground", "cssVar": "--ground", "canonical": "#0c0b10", "tonalRamp": ["#08070b", "#0c0b10", "#121017", "#14101c", "#1a1721", "#221e2b", "#262230", "#393246"] },
+      "rail": { "role": "neutral", "displayName": "Rail", "cssVar": "--rail", "canonical": "#14101c" },
+      "panel": { "role": "neutral", "displayName": "Panel", "cssVar": "--panel", "canonical": "#121017" },
+      "raise": { "role": "neutral", "displayName": "Raise", "cssVar": "--raise", "canonical": "#1a1721" },
+      "hover": { "role": "neutral", "displayName": "Hover", "cssVar": "--hover", "canonical": "#221e2b" },
+      "seam": { "role": "neutral", "displayName": "Seam", "cssVar": "--seam", "canonical": "#262230" },
+      "seam-strong": { "role": "neutral", "displayName": "Strong Seam", "cssVar": "--seam-strong", "canonical": "#393246" },
+      "text": { "role": "neutral", "displayName": "Text", "cssVar": "--text", "canonical": "#e4dfee", "tonalRamp": ["#14101b", "#2b2634", "#625a71", "#a39cb2", "#c7bdd6", "#e4dfee", "#f1edf6", "#f8f5fd"] },
+      "strong": { "role": "neutral", "displayName": "Strong", "cssVar": "--strong", "canonical": "#f8f5fd" },
+      "muted": { "role": "neutral", "displayName": "Muted", "cssVar": "--muted", "canonical": "#a39cb2" },
+      "code": { "role": "neutral", "displayName": "Code", "cssVar": "--code", "canonical": "#08070b" },
+      "scrim": { "role": "neutral", "displayName": "Scrim", "cssVar": "--scrim", "canonical": "rgba(5, 4, 8, 0.74)" },
+      "light-accent": { "role": "primary", "displayName": "Deep Violet (light theme accent)", "cssVar": "--accent", "theme": "light", "canonical": "#7b2ea6" },
+      "light-accent-ink": { "role": "primary", "displayName": "Violet Ink (light)", "cssVar": "--accent-ink", "theme": "light", "canonical": "#ffffff" },
+      "light-accent-bg": { "role": "primary", "displayName": "Violet Tint (light)", "cssVar": "--accent-bg", "theme": "light", "canonical": "rgba(123, 46, 166, 0.09)" },
+      "light-wait": { "role": "secondary", "displayName": "Waiting Amber (light)", "cssVar": "--wait", "theme": "light", "canonical": "#8a5800" },
+      "light-wait-ink": { "role": "secondary", "displayName": "Amber Ink (light)", "cssVar": "--wait-ink", "theme": "light", "canonical": "#ffffff" },
+      "light-wait-bg": { "role": "secondary", "displayName": "Amber Tint (light)", "cssVar": "--wait-bg", "theme": "light", "canonical": "rgba(202, 138, 4, 0.12)" },
+      "light-wait-seam": { "role": "secondary", "displayName": "Amber Seam (light)", "cssVar": "--wait-seam", "theme": "light", "canonical": "rgba(160, 105, 0, 0.45)" },
+      "light-ok": { "role": "tertiary", "displayName": "Verified Green (light)", "cssVar": "--ok", "theme": "light", "canonical": "#1a7340" },
+      "light-ok-bg": { "role": "tertiary", "displayName": "Green Tint (light)", "cssVar": "--ok-bg", "theme": "light", "canonical": "rgba(26, 115, 64, 0.1)" },
+      "light-err": { "role": "tertiary", "displayName": "Failure Red (light)", "cssVar": "--err", "theme": "light", "canonical": "#bb2a36" },
+      "light-err-bg": { "role": "tertiary", "displayName": "Red Tint (light)", "cssVar": "--err-bg", "theme": "light", "canonical": "rgba(187, 42, 54, 0.08)" },
+      "light-err-seam": { "role": "tertiary", "displayName": "Red Seam (light)", "cssVar": "--err-seam", "theme": "light", "canonical": "rgba(187, 42, 54, 0.4)" },
+      "light-ground": { "role": "neutral", "displayName": "Paper Ground (light)", "cssVar": "--ground", "theme": "light", "canonical": "#f5f2f9", "tonalRamp": ["#c7bdd6", "#e1dbeb", "#eae4f2", "#ece6f4", "#f1edf6", "#f4f1f8", "#f5f2f9", "#ffffff"] },
+      "light-rail": { "role": "neutral", "displayName": "Rail (light)", "cssVar": "--rail", "theme": "light", "canonical": "#ece6f4" },
+      "light-panel": { "role": "neutral", "displayName": "Panel (light)", "cssVar": "--panel", "theme": "light", "canonical": "#ffffff" },
+      "light-raise": { "role": "neutral", "displayName": "Raise (light)", "cssVar": "--raise", "theme": "light", "canonical": "#f4f1f8" },
+      "light-hover": { "role": "neutral", "displayName": "Hover (light)", "cssVar": "--hover", "theme": "light", "canonical": "#eae4f2" },
+      "light-seam": { "role": "neutral", "displayName": "Seam (light)", "cssVar": "--seam", "theme": "light", "canonical": "#e1dbeb" },
+      "light-seam-strong": { "role": "neutral", "displayName": "Strong Seam (light)", "cssVar": "--seam-strong", "theme": "light", "canonical": "#c7bdd6" },
+      "light-text": { "role": "neutral", "displayName": "Text (light)", "cssVar": "--text", "theme": "light", "canonical": "#2b2634" },
+      "light-strong": { "role": "neutral", "displayName": "Strong (light)", "cssVar": "--strong", "theme": "light", "canonical": "#14101b" },
+      "light-muted": { "role": "neutral", "displayName": "Muted (light)", "cssVar": "--muted", "theme": "light", "canonical": "#625a71" },
+      "light-code": { "role": "neutral", "displayName": "Code (light)", "cssVar": "--code", "theme": "light", "canonical": "#f1edf6" },
+      "light-scrim": { "role": "neutral", "displayName": "Scrim (light)", "cssVar": "--scrim", "theme": "light", "canonical": "rgba(24, 16, 36, 0.42)" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Start screen title only; the largest text in the product." },
+      "title": { "displayName": "Title", "purpose": "Task title and view titles in the top bar; section and dialog headings." },
+      "reading": { "displayName": "Reading", "purpose": "Messages, live stream and composer input, capped at 72ch." },
+      "body": { "displayName": "Body", "purpose": "Base text; row titles, descriptions and metadata step down from it." },
+      "control": { "displayName": "Control", "purpose": "Buttons, tabs, filters, pills and field labels." },
+      "label": { "displayName": "Panel header", "purpose": "Uppercase header of an inspector panel or popover group. Nothing else is uppercase.", "textTransform": "uppercase" },
+      "mono": { "displayName": "Mono", "purpose": "Identifiers, paths, commands, output, diffs. Platform stack, no font file shipped." }
+    },
+    "fonts": [
+      { "family": "Funnel Sans", "source": "self-hosted variable woff2, weights 300 to 800", "files": ["internal/webui/static/funnel-sans-latin.woff2", "internal/webui/static/funnel-sans-latin-ext.woff2"], "licence": "SIL OFL 1.1, internal/webui/static/funnel-sans-OFL.txt", "display": "swap" }
+    ],
+    "shadows": [
+      { "name": "pop-shadow", "value": "0 12px 32px rgba(0, 0, 0, 0.55)", "purpose": "The single shadow, dark theme. Floating layers only: popovers, dialogs, toast, overlay inspector, phone drawer." },
+      { "name": "pop-shadow-light", "value": "0 12px 32px rgba(40, 20, 60, 0.16)", "purpose": "The same role in the light theme." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "The one easing curve for every transition." },
+      { "name": "dur", "value": "180ms", "purpose": "Overlay fades, view fades, row and tab colour changes." },
+      { "name": "dur-control", "value": "150ms", "purpose": "Hover and focus colour changes on buttons, inputs and navigation (literal in the stylesheet, not a custom property)." },
+      { "name": "dur-panel", "value": "300ms", "purpose": "Task pane and inspector sliding in; dialog and toast rise." },
+      { "name": "dur-exit", "value": "200ms", "purpose": "Panels sliding out; scrim and dialog fade." },
+      { "name": "live-pulse", "value": "livePulse 1.6s ease-in-out infinite (opacity 1 to 0.35)", "purpose": "The only looping animation: the active stage mark." },
+      { "name": "ready-gate", "value": ".app:not(.ready), .app:not(.ready) * { transition: none !important; }", "purpose": "Nothing animates until the first state has loaded and the shell is marked ready." },
+      { "name": "reduced-motion", "value": "@media (prefers-reduced-motion: reduce)", "purpose": "Removes panel slides, overlay translate and scale, the live pulse and the button press shift. Fades remain." }
+    ],
+    "breakpoints": [
+      { "name": "desktop-split-wide", "value": "1700px", "purpose": "At and above, the inspector and the desktop split show together; below, the split replaces the inspector." },
+      { "name": "inspector-overlay", "value": "1240px", "purpose": "At and below, the inspector overlays the conversation and waiting items show in the notice strip." },
+      { "name": "phone", "value": "860px", "purpose": "At and below, rail and task pane become a drawer; controls grow to 40px and inputs to 16px text." }
+    ],
+    "constraints": [
+      "Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-src 'self'",
+      "No inline style attributes or style blocks.",
+      "No external requests; fonts, icons and scripts ship in the bundle.",
+      "Icons are symbols in the inline SVG sprite in index.html, referenced with use."
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action in a bar or dialog: Resume, Launch desktop, New skill.",
+      "html": "<button class=\"ds-btn ds-btn-primary\" type=\"button\">Resume</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent; font: 600 13px/1.2 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--accent, #e9a6ff); outline-offset: 2px; } .ds-btn-primary { background: var(--accent, #e9a6ff); color: var(--accent-ink, #220a2c); } .ds-btn-primary:hover { background: color-mix(in srgb, var(--accent, #e9a6ff) 86%, var(--strong, #f8f5fd)); }"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every ordinary action: Branch, Verify replay, Import config.",
+      "html": "<button class=\"ds-btn2\" type=\"button\">Verify replay</button>",
+      "css": ".ds-btn2 { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--seam-strong, #393246); background: var(--raise, #1a1721); color: var(--strong, #f8f5fd); font: 600 13px/1.2 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn2:hover { background: var(--hover, #221e2b); } .ds-btn2:active { transform: translateY(1px); } .ds-btn2:focus-visible { outline: 2px solid var(--accent, #e9a6ff); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger button, set apart",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive actions: outlined in red, last in the row, 14px apart from neighbours.",
+      "html": "<div class=\"ds-actions\"><button class=\"ds-actions-sec\" type=\"button\">Branch</button><button class=\"ds-btn-danger\" type=\"button\">Stop</button></div>",
+      "css": ".ds-actions { display: flex; align-items: center; gap: 6px; } .ds-actions-sec, .ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; border-radius: 6px; font: 600 13px/1.2 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-actions-sec { border: 1px solid var(--seam-strong, #393246); background: var(--raise, #1a1721); color: var(--strong, #f8f5fd); } .ds-actions-sec:hover { background: var(--hover, #221e2b); } .ds-btn-danger { margin-left: 14px; background: transparent; color: var(--err, #ff8f9c); border: 1px solid var(--err-seam, rgba(255, 143, 156, 0.4)); } .ds-btn-danger:hover, .ds-btn-danger:focus-visible { background: var(--err-bg, rgba(255, 143, 156, 0.11)); border-color: var(--err, #ff8f9c); } .ds-btn-danger:focus-visible, .ds-actions-sec:focus-visible { outline: 2px solid var(--accent, #e9a6ff); outline-offset: 2px; } .ds-btn-danger:active, .ds-actions-sec:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Status pills",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "Status readouts: the state hue on its own tint. Neutral, running, waiting, done, failed.",
+      "html": "<div class=\"ds-pills\"><span class=\"ds-pill\">Queued</span><span class=\"ds-pill ds-pill-running\">Running</span><span class=\"ds-pill ds-pill-warn\">Needs approval</span><span class=\"ds-pill ds-pill-ok\">Done</span><span class=\"ds-pill ds-pill-err\">Failed</span></div>",
+      "css": ".ds-pills { display: flex; gap: 6px; flex-wrap: wrap; } .ds-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--seam, #262230); background: var(--raise, #1a1721); color: var(--muted, #a39cb2); font: 600 12px/1 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; white-space: nowrap; } .ds-pill-running { color: var(--accent, #e9a6ff); background: var(--accent-bg, rgba(233, 166, 255, 0.11)); border-color: transparent; } .ds-pill-warn { color: var(--wait, #f0bd6a); background: var(--wait-bg, rgba(240, 189, 106, 0.11)); border-color: transparent; } .ds-pill-ok { color: var(--ok, #86d6a0); background: var(--ok-bg, rgba(134, 214, 160, 0.11)); border-color: transparent; } .ds-pill-err { color: var(--err, #ff8f9c); background: var(--err-bg, rgba(255, 143, 156, 0.11)); border-color: transparent; }"
+    },
+    {
+      "name": "Task rows",
+      "kind": "custom",
+      "refersTo": "task-row",
+      "description": "Ruled rows with a squared status mark, title and state line. Selection is an accent tint with an inset line.",
+      "html": "<div class=\"ds-tasks\"><button class=\"ds-task ds-task-active\" type=\"button\"><span class=\"ds-task-top\"><span class=\"ds-mark ds-mark-running\"></span><span class=\"ds-task-title\">Fix failing replay test</span></span><span class=\"ds-task-meta\">Running</span></button><button class=\"ds-task\" type=\"button\"><span class=\"ds-task-top\"><span class=\"ds-mark ds-mark-warn\"></span><span class=\"ds-task-title\">Update the sandbox policy</span></span><span class=\"ds-task-meta ds-task-meta-warn\">Needs approval</span></button><button class=\"ds-task\" type=\"button\"><span class=\"ds-task-top\"><span class=\"ds-mark ds-mark-ok\"></span><span class=\"ds-task-title\">Summarize this project</span></span><span class=\"ds-task-meta\">Done</span></button></div>",
+      "css": ".ds-tasks { width: 304px; background: var(--panel, #121017); border: 1px solid var(--seam, #262230); border-bottom: 0; } .ds-task { display: flex; flex-direction: column; gap: 3px; width: 100%; border: 0; border-bottom: 1px solid var(--seam, #262230); background: transparent; color: var(--text, #e4dfee); padding: 10px 12px 10px 16px; text-align: left; font-family: 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-task:hover { background: var(--raise, #1a1721); } .ds-task:focus-visible { outline: 2px solid var(--accent, #e9a6ff); outline-offset: -2px; } .ds-task-active, .ds-task-active:hover { background: var(--accent-bg, rgba(233, 166, 255, 0.11)); box-shadow: inset 0 0 0 1px var(--accent, #e9a6ff); } .ds-task-top { display: flex; align-items: center; gap: 9px; min-width: 0; } .ds-task-title { font-size: 13.5px; font-weight: 600; color: var(--strong, #f8f5fd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-task-meta { font-size: 12.5px; color: var(--muted, #a39cb2); padding-left: 17px; } .ds-task-meta-warn { color: var(--wait, #f0bd6a); } .ds-mark { width: 8px; height: 8px; border-radius: 2px; background: var(--seam-strong, #393246); flex-shrink: 0; } .ds-mark-running { background: var(--accent, #e9a6ff); } .ds-mark-warn { background: var(--wait, #f0bd6a); } .ds-mark-ok { background: var(--ok, #86d6a0); }"
+    },
+    {
+      "name": "Navigation rail item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Icon over label on the violet rail; the active item takes the accent tint and an accent icon.",
+      "html": "<nav class=\"ds-rail\"><button class=\"ds-nav ds-nav-active\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 6h12M8 12h12M8 18h12\"/><path d=\"M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/></svg><span>Tasks</span></button><button class=\"ds-nav\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3l7 3v5c0 4.4-2.9 8.1-7 10-4.1-1.9-7-5.6-7-10V6l7-3z\"/><path d=\"M9 12l2.2 2.2L15.5 10\"/></svg><span>Approvals</span><b class=\"ds-nav-badge\">2</b></button></nav>",
+      "css": ".ds-rail { width: 88px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--rail, #14101c); border-right: 1px solid var(--seam, #262230); } .ds-nav { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted, #a39cb2); padding: 9px 2px 7px; font: 500 11.5px/1.2 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .ds-nav:hover { background: var(--hover, #221e2b); color: var(--strong, #f8f5fd); } .ds-nav:focus-visible { outline: 2px solid var(--accent, #e9a6ff); outline-offset: 2px; } .ds-nav-active { background: var(--accent-bg, rgba(233, 166, 255, 0.11)); color: var(--strong, #f8f5fd); } .ds-nav-active svg { color: var(--accent, #e9a6ff); } .ds-nav-badge { position: absolute; top: 4px; right: 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 4px; background: var(--wait, #f0bd6a); color: var(--wait-ink, #241703); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Inspector panel with stage list",
+      "kind": "custom",
+      "refersTo": "inspector-panel-head",
+      "description": "The signature: an uppercase panel header over the run drawn as ordered stages. The active mark is the only looping animation.",
+      "html": "<section class=\"ds-insp\"><div class=\"ds-insp-head\"><span>Status</span></div><ol class=\"ds-stages\"><li class=\"ds-stage ds-stage-done\"><span class=\"ds-stage-mark\"></span><span class=\"ds-stage-label\">Started</span><span class=\"ds-stage-note\">4 min ago</span></li><li class=\"ds-stage ds-stage-active\"><span class=\"ds-stage-mark\"></span><span class=\"ds-stage-label\">Working</span><span class=\"ds-stage-note\">12 steps</span></li><li class=\"ds-stage ds-stage-wait\"><span class=\"ds-stage-mark\"></span><span class=\"ds-stage-label\">Waiting for your approval</span><span class=\"ds-stage-note\"></span></li><li class=\"ds-stage ds-stage-todo\"><span class=\"ds-stage-mark\"></span><span class=\"ds-stage-label\">Verification</span><span class=\"ds-stage-note\"></span></li></ol></section>",
+      "css": ".ds-insp { width: 360px; background: var(--panel, #121017); border: 1px solid var(--seam, #262230); font-family: 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; } .ds-insp-head { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 16px; font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted, #a39cb2); } .ds-stages { list-style: none; margin: 0; padding: 2px 16px 16px; display: flex; flex-direction: column; } .ds-stage { display: grid; grid-template-columns: 16px 1fr auto; gap: 0 10px; align-items: baseline; padding: 5px 0; position: relative; } .ds-stage-mark { width: 10px; height: 10px; border-radius: 2px; border: 1.5px solid var(--seam-strong, #393246); align-self: center; justify-self: center; background: var(--panel, #121017); position: relative; z-index: 1; } .ds-stage:not(:last-child)::after { content: ''; position: absolute; left: 7px; top: calc(50% + 7px); bottom: calc(-50% + 7px); width: 2px; background: var(--seam-strong, #393246); } .ds-stage-label { font-size: 13.5px; font-weight: 600; color: var(--strong, #f8f5fd); } .ds-stage-note { font-size: 12.5px; color: var(--muted, #a39cb2); font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-stage-done .ds-stage-mark { background: var(--ok, #86d6a0); border-color: var(--ok, #86d6a0); } .ds-stage-active .ds-stage-mark { background: var(--accent, #e9a6ff); border-color: var(--accent, #e9a6ff); animation: ds-live-pulse 1.6s ease-in-out infinite; } .ds-stage-wait .ds-stage-mark { background: var(--wait, #f0bd6a); border-color: var(--wait, #f0bd6a); } .ds-stage-wait .ds-stage-label { color: var(--wait, #f0bd6a); } .ds-stage-todo .ds-stage-label { color: var(--muted, #a39cb2); font-weight: 500; } @keyframes ds-live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } } @media (prefers-reduced-motion: reduce) { .ds-stage-active .ds-stage-mark { animation: none; } }"
+    },
+    {
+      "name": "File list",
+      "kind": "custom",
+      "refersTo": "task-row",
+      "description": "Changed files in one outlined frame with ruled monospace rows: status letter, path, added and removed counts.",
+      "html": "<ul class=\"ds-files\"><li class=\"ds-file\"><span class=\"ds-file-st ds-file-ok\">A</span><span class=\"ds-file-path\">internal/store/replay.go</span><span class=\"ds-file-n\"><span class=\"ds-plus\">+48</span></span></li><li class=\"ds-file\"><span class=\"ds-file-st\">M</span><span class=\"ds-file-path\">internal/store/db.go</span><span class=\"ds-file-n\"><span class=\"ds-plus\">+12</span><span class=\"ds-minus\">-3</span></span></li><li class=\"ds-file\"><span class=\"ds-file-st ds-file-err\">D</span><span class=\"ds-file-path\">internal/store/legacy.go</span><span class=\"ds-file-n\"><span class=\"ds-minus\">-90</span></span></li></ul>",
+      "css": ".ds-files { list-style: none; margin: 0; padding: 0; width: 328px; border: 1px solid var(--seam, #262230); border-radius: 6px; background: var(--panel, #121017); } .ds-file { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: baseline; padding: 6px 10px; font: 12px/1.5 ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace; } .ds-file + .ds-file { border-top: 1px solid var(--seam, #262230); } .ds-file-st { font-weight: 700; color: var(--accent, #e9a6ff); } .ds-file-ok { color: var(--ok, #86d6a0); } .ds-file-err { color: var(--err, #ff8f9c); } .ds-file-path { color: var(--strong, #f8f5fd); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; } .ds-file-n { display: inline-flex; gap: 6px; font-variant-numeric: tabular-nums; } .ds-plus { color: var(--ok, #86d6a0); } .ds-minus { color: var(--err, #ff8f9c); }"
+    },
+    {
+      "name": "Composer",
+      "kind": "input",
+      "refersTo": "composer",
+      "description": "The reply well pinned under the conversation. Send is neutral until there is text, then the accent primary; focus turns the outline accent.",
+      "html": "<div class=\"ds-composer\"><textarea class=\"ds-composer-input\" rows=\"1\" placeholder=\"Describe a task for soma\" aria-label=\"Task or reply\"></textarea><div class=\"ds-composer-bar\"><span class=\"ds-composer-keys\">Enter to send</span><button class=\"ds-send\" type=\"button\"><span>Send</span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12h14M13 5l7 7-7 7\"/></svg></button></div></div>",
+      "css": ".ds-composer { display: flex; flex-direction: column; width: 480px; background: var(--ground, #0c0b10); border: 1px solid var(--seam-strong, #393246); border-radius: 6px; font-family: 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-composer:focus-within { border-color: var(--accent, #e9a6ff); } .ds-composer-input { min-height: 44px; border: 0; background: transparent; color: var(--strong, #f8f5fd); caret-color: var(--accent, #e9a6ff); padding: 12px 14px 6px; font: inherit; font-size: 14.5px; line-height: 1.5; resize: none; outline: none; } .ds-composer-input::placeholder { color: var(--muted, #a39cb2); } .ds-composer-bar { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 8px; } .ds-composer-keys { margin-left: auto; font-size: 12px; color: var(--muted, #a39cb2); padding: 0 6px; } .ds-send { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px 0 13px; border: 1px solid var(--seam-strong, #393246); border-radius: 6px; background: var(--raise, #1a1721); color: var(--muted, #a39cb2); font: 650 13px/1 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-send svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .ds-composer:focus-within .ds-send, .ds-send:hover { background: var(--accent, #e9a6ff); border-color: var(--accent, #e9a6ff); color: var(--accent-ink, #220a2c); } .ds-send:focus-visible { outline: 2px solid var(--accent, #e9a6ff); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A Ground well inside a Panel with a Strong Seam outline; focus draws a flush accent outline.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Server name</span><input class=\"ds-input\" type=\"text\" placeholder=\"github\"></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 5px; width: 260px; font-family: 'Funnel Sans', 'Segoe UI', system-ui, sans-serif; } .ds-field-label { font-size: 12.5px; font-weight: 600; color: var(--text, #e4dfee); } .ds-input { min-height: 32px; background: var(--ground, #0c0b10); color: var(--strong, #f8f5fd); caret-color: var(--accent, #e9a6ff); border: 1px solid var(--seam-strong, #393246); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 13px; transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-input::placeholder { color: var(--muted, #a39cb2); } .ds-input:hover { border-color: var(--muted, #a39cb2); } .ds-input:focus-visible { outline: 2px solid var(--accent, #e9a6ff); outline-offset: 0; border-color: var(--accent, #e9a6ff); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Graphite Console",
+    "overview": "The dashboard is a working console, not a chat window. The task list, the conversation and the evidence for the open task stay on screen together in fixed panels, and acting on a task changes what a panel shows without ever rearranging the layout. The structure is the Graphite Console the maintainer chose; the skin is the LilaFold identity they asked for: a violet-black ground, lilac-grey one-pixel seams, one lilac accent and Funnel Sans.\n\nThe screen is built to sit open for hours beside an editor. Surfaces are flat and close in tone, so the eye rests until something changes state. Colour is reserved for that change: lilac says something is running or selected, amber says a person is needed, green says a check passed, red says something failed or will destroy work. Density is that of a tool: 14px text, 32px controls, 48px bars, panels that touch at a seam.\n\nBoth themes ship and the toggle persists per browser. Dark is the default and the reference; light keeps the same seams and roles on a pale violet paper ground with a deep violet accent. The bundle is plain HTML, CSS and one script served under a strict content security policy from the Go binary, so the system has no inline style attributes, no external requests and no remote fonts.",
+    "keyCharacteristics": [
+      "Four persistent columns: navigation rail, task pane, conversation, inspector.",
+      "Panels meet at one-pixel seams. Only things that float above the layout cast a shadow.",
+      "Four state colours with fixed meanings, in both themes.",
+      "One typeface for all text, a platform monospace for identifiers, commands and figures.",
+      "Squared status marks and tight radii (2px, 4px, 6px).",
+      "Motion is confined to panel slides, overlay fades and one looping live mark.",
+      "Plain-language status names, sentence case, no em dashes, drawn icons from the inline sprite."
+    ],
+    "rules": [
+      { "name": "The Four Meanings Rule", "body": "Lilac means running, selected or the primary action. Amber means waiting on a person. Green means verified or done. Red means failed or destructive. A state colour is never used for decoration, category or emphasis, and no fifth state colour exists.", "section": "colors" },
+      { "name": "The Amber Fill Rule", "body": "Amber fills a surface only where a person is being asked for something: the \"Needs you\" inspector panel, its notice strip row, and the setup callout. Everywhere else amber is a mark, a number or a line of text.", "section": "colors" },
+      { "name": "The Tint Pair Rule", "body": "A coloured status is always the solid hue on its own 8 to 12 percent tint (accent on accent-bg, ok on ok-bg), never the hue on a neutral fill and never white text on a saturated block. The only saturated fills are the primary button, the armed Send button, the approvals badge and the error toast.", "section": "colors" },
+      { "name": "The Literal Text Rule", "body": "Monospace is for text a person could copy into a terminal or match against a log: identifiers, paths, commands, output, hashes. Figures inside sans text (counts, durations, sizes) stay in Funnel Sans with tabular numerals. Labels, titles and prose are never monospace.", "section": "typography" },
+      { "name": "The Panel Header Rule", "body": "Small uppercase text exists only as the header of a real panel or popover group, naming content that sits directly beneath it. It is never placed above a heading as a kicker and never used for emphasis.", "section": "typography" },
+      { "name": "The Weight Ladder Rule", "body": "Hierarchy steps through 400, 500, 600 and 650, with 700 kept for the wordmark and for counts that demand attention. Sizes stay between 11.5px and 15px outside the start screen title.", "section": "typography" },
+      { "name": "The Persistent Panels Rule", "body": "Selecting a task or acting on one changes panel contents in place. Columns keep their widths; a panel that hides slides out under its neighbour without reflowing its own contents.", "section": "layout" },
+      { "name": "The Needs You Stays Visible Rule", "body": "Whatever is waiting on a person is on screen without a click at every width: in the inspector when it is open, in the notice strip when it is folded, and as a count on the rail and the filter.", "section": "layout" },
+      { "name": "The Seams Not Shadows Rule", "body": "Panels, rows and cells are separated by a one-pixel seam. A shadow means exactly one thing: this layer is floating above the layout and will go away. If an element stays put, it has a seam and no shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep the four columns persistent and change panel contents in place; hide a panel by sliding it under its neighbour at fixed width.",
+      "Do separate panels, rows and cells with a one-pixel seam, and keep the 48px bar height so the top rule runs straight across every column.",
+      "Do use each state colour only for its meaning: lilac for running, selected or primary; amber for waiting on a person; green for verified or done; red for failed or destructive.",
+      "Do pair a status hue with its own tint, and check every new colour use in both themes.",
+      "Do set identifiers, paths, commands and output in the monospace stack, and everything else in Funnel Sans.",
+      "Do outline destructive actions in red, put them last and keep the 14px gap from their neighbours.",
+      "Do draw icons as strokes in the inline sprite and reference them with <use>; give icon-only buttons a title and an accessible name.",
+      "Do write interface copy in sentence case with plain-language status names: \"Needs approval\", \"Waiting for your reply\", \"Out of turns\", \"Done\".",
+      "Do keep everything self-hosted: fonts, icons and scripts ship in the bundle and the page makes no external request.",
+      "Do honour reduced motion and keep a visible 2px accent focus outline on every interactive element."
+    ],
+    "donts": [
+      "Don't use em dashes anywhere, in interface copy or in documentation. This is a confirmed brand commitment.",
+      "Don't write inline style attributes or inline style blocks. The page is served with style-src 'self', so they are blocked; every style lives in the stylesheet.",
+      "Don't load fonts, scripts, images or styles from another origin.",
+      "Don't put a shadow on anything that is part of the layout. The one shadow is for popovers, dialogs, the toast and panels that overlay the conversation.",
+      "Don't stack repeated cards with gaps between them; lists and sets are ruled rows or a ruled grid.",
+      "Don't use text glyphs or emoji as icons (check marks, arrows, crosses, sparkles). Draw the icon.",
+      "Don't add a second accent, a gradient, a glow or a blur. The previous gradient sparkle mark is retired; the wordmark is the word soma in lowercase.",
+      "Don't animate more than one thing in a loop, and don't animate anything while the first state loads.",
+      "Don't make round status dots, pill-shaped buttons or radii above 6px on controls.",
+      "Don't use uppercase outside panel and popover-group headers, and don't place a small uppercase line above a heading.",
+      "Don't make the surface playful or cute: no mascots, no celebratory copy, no decorative illustration."
+    ]
+  }
+}

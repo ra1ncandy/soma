@@ -63,7 +63,7 @@ var configDirs = []string{"skills"}
 const maxConfigFileBytes = 8 << 20
 
 func sqliteFileURL(path string, immutable bool) string {
-	u := url.URL{Scheme: "file", Path: path}
+	u := dbFileURL(path)
 	q := url.Values{}
 	if immutable {
 		q.Set("immutable", "1")
@@ -1026,7 +1026,7 @@ func DatabaseInUse(ctx context.Context, somaDir string) bool {
 	if _, err := os.Stat(dbPath); err != nil {
 		return false
 	}
-	u := url.URL{Scheme: "file", Path: dbPath}
+	u := dbFileURL(dbPath)
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout(0)")
 	q.Add("_pragma", "locking_mode(EXCLUSIVE)")

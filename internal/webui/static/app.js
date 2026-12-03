@@ -1,7 +1,22 @@
 (() => {
   "use strict";
 
-  const csrfToken = document.querySelector('meta[name="soma-csrf"]')?.content || "";
+  let csrfToken = document.querySelector('meta[name="soma-csrf"]')?.content || "";
+
+  // The token belongs to one server process. If soma was restarted while this page stayed open,
+  // read the new one from a fresh copy of the page (same-origin only) instead of failing.
+  async function refreshCsrfToken() {
+    try {
+      const res = await fetch("/", { credentials: "same-origin", cache: "no-store" });
+      const html = await res.text();
+      const m = html.match(/<meta name="soma-csrf" content="([^"]*)"/);
+      if (m && m[1] && m[1] !== csrfToken) {
+        csrfToken = m[1];
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
 
   // Streamed model text per branch, filled by SSE "delta" events.
   const liveText = new Map();
@@ -15,7 +30,8 @@
     selectedAccountId: "",
     selectedRunId: null,
     selectedBranchId: null,
-    detailsOpen: false,
+    detailsOpen: window.innerWidth > 1240,
+    taskFilter: "all",
     splitDesktopOpen: false,
     desktopTakeOver: false,
     presetCategory: "All",
@@ -65,6 +81,60 @@
     return node;
   }
 
+  // Icons come from the inline SVG sprite in index.html, so every control shares one stroke.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function icon(name) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS(SVG_NS, "use");
+    use.setAttribute("href", "#i-" + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  // Plain-language names for the kernel's run and branch states.
+  const STATUS_LABELS = {
+    queued: "Queued",
+    running: "Running",
+    verifying: "Verifying",
+    completed: "Done",
+    failed: "Failed",
+    abandoned: "Abandoned",
+    stalled: "Stalled",
+    awaiting_input: "Waiting for your reply",
+    budget_exhausted: "Out of turns",
+    suspended_approval: "Needs approval",
+    suspended_quota: "Rate limited",
+    suspended_reconcile: "Needs review",
+    suspended_io: "Paused",
+  };
+  function statusLabel(status) {
+    if (!status) return "Unknown";
+    return STATUS_LABELS[status] || String(status).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  }
+  function statusClass(status) {
+    if (status === "completed") return "ok";
+    if (status === "running" || status === "verifying") return "running";
+    if (status === "failed" || status === "abandoned") return "err";
+    if (status === "queued") return "";
+    return "warn";
+  }
+  function pendingApprovalsFor(run, branch) {
+    return (appState.state?.inbox || []).filter(
+      (it) => it.status === "pending" && (it.run_id === run.id || (branch && it.branch_id === branch.id))
+    );
+  }
+  function runIsActive(run) {
+    return run.status === "running" || run.status === "verifying" ||
+      (run.branches || []).some((b) => b.status === "running" || b.status === "verifying");
+  }
+  // A task needs a person when it holds an approval or stopped in a state only a person can clear.
+  function runNeedsAttention(run) {
+    if (pendingApprovalsFor(run, null).length > 0) return true;
+    return ["suspended_approval", "suspended_reconcile", "awaiting_input"].includes(run.status) ||
+      (run.branches || []).some((b) => ["suspended_approval", "suspended_reconcile", "awaiting_input"].includes(b.status));
+  }
+
   let toastTimer = null;
   function showToast(msg, isError = false) {
     const t = document.getElementById("toast");
@@ -86,7 +156,7 @@
       await navigator.clipboard.writeText(String(text || ""));
       showToast(`${label} copied to clipboard`);
     } catch (_) {
-      showToast("Copy failed — select and copy manually", true);
+      showToast("Copy failed. Select and copy manually", true);
     }
   }
 
@@ -116,7 +186,7 @@
     return res.json();
   }
 
-  async function apiPost(url, body) {
+  async function apiPost(url, body, isRetry = false) {
     const res = await fetch(url, {
       method: "POST",
       credentials: "same-origin",
@@ -128,7 +198,10 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const e = new Error(data.error || `HTTP ${res.status}`);
+      if (!isRetry && /CSRF/i.test(data.error || "") && await refreshCsrfToken()) {
+        return apiPost(url, body, true);
+      }
+      const e = new Error(/CSRF/i.test(data.error || "") ? "This page is out of date. Reload it and try again." : (data.error || `HTTP ${res.status}`));
       e.status = res.status;
       throw e;
     }
@@ -190,7 +263,8 @@
 
   // Theme & Shell controls
   function initTheme() {
-    const saved = localStorage.getItem("soma_theme") || "dark";
+    const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    const saved = localStorage.getItem("soma_theme") || (prefersLight ? "light" : "dark");
     document.documentElement.setAttribute("data-theme", saved);
     document.getElementById("themeBtn").addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme") || "dark";
@@ -248,7 +322,7 @@
     card.replaceChildren(
       el("div", { className: "modal-head" },
         el("h2", { text: title }),
-        el("button", { className: "icon-btn", type: "button", text: "✕", ariaLabel: "Close dialog", onClick: () => closeModal(true) })
+        el("button", { className: "icon-btn", type: "button", title: "Close", "aria-label": "Close dialog", onClick: () => closeModal(true) }, icon("close"))
       ),
       errBox,
       ...bodyNodes
@@ -325,11 +399,11 @@
         doLogin();
       }
     });
-    openModal("Sign in to soma Dashboard", [
+    openModal("Sign in to soma", [
       el("p", { className: "connector-desc", text: "Authentication is enabled on this dashboard. Enter your access token to continue." }),
-      el("div", { className: "field full" }, el("span", { className: "field-label", text: "Access Token" }), tokIn),
+      el("div", { className: "field full" }, el("span", { className: "field-label", text: "Access token" }), tokIn),
       el("div", { className: "connector-actions" },
-        el("button", { className: "btn-primary", type: "button", text: "Sign In", onClick: doLogin })
+        el("button", { className: "btn-primary", type: "button", text: "Sign in", onClick: doLogin })
       ),
     ], { skipDirtyTracking: true });
     authModalOpen = true;
@@ -431,9 +505,22 @@
     const netOn = Boolean(har?.provider?.allow_sandbox_network);
     const autoHigh = har?.provider?.autonomy_mode === "autonomous";
     const sbxLabel = st.sandbox_ready
-      ? `Sandbox: ${st.sandbox_name}${netOn ? " (Net ON)" : ""}${autoHigh ? " · Auto" : ""}`
-      : "No OS sandbox";
-    document.getElementById("sandboxFooter").textContent = `${activeModel} · ${tunOn ? "Tunnel ON" : sbxLabel}`;
+      ? `sandbox ${st.sandbox_name}${netOn ? ", network on" : ""}${autoHigh ? ", high autonomy" : ""}`
+      : "no OS sandbox";
+    document.getElementById("sandboxFooter").textContent = `${activeModel} · ${tunOn ? "tunnel on" : sbxLabel}`;
+    document.getElementById("sandboxFooter").parentElement.title = st.sandbox_ready
+      ? "Shell commands run inside the OS sandbox"
+      : "No OS sandbox is available on this machine, so shell tools are refused";
+
+    const remoteBtn = document.getElementById("remoteAccessBtn");
+    if (remoteBtn) {
+      remoteBtn.classList.toggle("active", tunOn);
+      remoteBtn.title = tunOn
+        ? `Remote access is on: ${har?.tunnel?.public_url || "tunnel running"}`
+        : "Remote access is off. Open its settings.";
+      document.getElementById("remoteAccessDot").classList.toggle("hidden", !tunOn);
+      document.getElementById("remoteAccessDot").className = "status-dot rail-dot" + (tunOn ? " ok" : " hidden");
+    }
 
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) {
@@ -473,19 +560,22 @@
     const sendIcon = document.getElementById("sendBtnIcon");
     if (goalInput) {
       if (st.provider_mode === "read-only") {
-        goalInput.placeholder = "Add an AI model in Settings to start…";
+        goalInput.placeholder = "Add a model in Settings to start";
       } else if (isRunning) {
-        goalInput.placeholder = "Working… click ■ to stop";
+        goalInput.placeholder = "Working. Press Stop to interrupt, or type a follow-up.";
       } else if (appState.selectedRunId) {
-        goalInput.placeholder = "Reply or follow up…";
+        goalInput.placeholder = "Reply or give a follow-up instruction";
       } else {
-        goalInput.placeholder = "Ask soma to build, debug, or browse…";
+        goalInput.placeholder = "Describe a task for soma";
       }
     }
 
     document.getElementById("mobileModelLabel").textContent = `${activeModel} · ${appState.profile === "frontier" ? "Frontier" : "Worker"}`;
     document.getElementById("composerModeLabel").textContent =
       appState.profile === "frontier" ? "Frontier" : "Worker";
+    document.querySelectorAll("#composerModeMenu [data-profile]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.profile === appState.profile);
+    });
 
     // Approvals badge
     const badge = document.getElementById("approvalsBadge");
@@ -508,13 +598,13 @@
     const activeMcps = (har?.mcp_servers || []).filter((m) => m.enabled).length;
     const activeBridges = countActiveBridges(har);
     const totalActiveConnectors = activeMcps + activeBridges;
-    document.getElementById("connectorsCountPill").textContent = String(totalActiveConnectors);
+    document.getElementById("connectorsCountPill").textContent = totalActiveConnectors > 0 ? String(totalActiveConnectors) : "";
     document.getElementById("quickConnectorsCount").textContent = `${totalActiveConnectors} active`;
 
     // Composer hint & Send/Stop button state
     const hint = document.getElementById("composerHint");
     if (st.provider_mode === "read-only") {
-      hint.textContent = "No AI model configured yet — click Settings → Models & Providers to connect a provider.";
+      hint.textContent = "No model is configured yet. Open Settings, then Models, to connect a provider.";
       hint.classList.remove("hidden");
       sendBtn.disabled = true;
       sendBtn.classList.remove("stop-mode");
@@ -522,7 +612,7 @@
       hint.classList.add("hidden");
       sendBtn.disabled = false;
       sendBtn.classList.add("stop-mode");
-      sendBtn.title = "Stop running task";
+      sendBtn.title = "Stop the running task";
       if (sendIcon) {
         const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         rect.setAttribute("x", "6");
@@ -546,28 +636,51 @@
       }
     }
 
-    // Sidebar Recent Tasks list with Rename & Delete controls
+    // Task pane: filter counts, then rows of status mark, title and plain-language state.
+    const runs = st.runs || [];
+    const attentionRuns = runs.filter(runNeedsAttention);
+    const activeRuns = runs.filter(runIsActive);
+    document.getElementById("filterCountAll").textContent = String(runs.length);
+    document.getElementById("filterCountActive").textContent = String(activeRuns.length);
+    document.getElementById("filterCountAttention").textContent = String(attentionRuns.length);
+    document.querySelectorAll("[data-task-filter]").forEach((b) => {
+      const on = b.dataset.taskFilter === appState.taskFilter;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (b.dataset.taskFilter === "attention") b.classList.toggle("has-attention", attentionRuns.length > 0);
+    });
+
+    const shown =
+      appState.taskFilter === "active" ? activeRuns :
+      appState.taskFilter === "attention" ? attentionRuns : runs;
+
     const list = document.getElementById("taskList");
     list.replaceChildren();
-    if (!st.runs || st.runs.length === 0) {
-      list.appendChild(el("div", { className: "muted caption-text", text: "No tasks yet." }));
+    if (runs.length === 0) {
+      list.appendChild(el("div", { className: "muted caption-text", text: "No tasks yet. Describe one in the box on the right to start." }));
+    } else if (shown.length === 0) {
+      list.appendChild(el("div", {
+        className: "muted caption-text",
+        text: appState.taskFilter === "attention" ? "Nothing is waiting on you." : "No tasks are running right now.",
+      }));
     } else {
-      for (const r of st.runs) {
+      for (const r of shown) {
         const isSelected = r.id === appState.selectedRunId;
-        const dotCls =
-          r.status === "completed" ? "ok" :
-          r.status === "running" ? "running" :
-          r.status === "failed" ? "err" : "warn";
+        const needsYou = attentionRuns.includes(r);
+        const pendingCount = pendingApprovalsFor(r, null).length;
+        const dotCls = needsYou ? "warn" : statusClass(r.status);
         const brCount = r.branches?.length || 0;
         const relTime = formatRelativeTime(r.updated_at || r.created_at);
-        const metaParts = [r.status];
-        if (brCount > 1) metaParts.push(`${brCount} versions`);
+        const metaParts = [pendingCount > 0 ? "Needs approval" : statusLabel(r.status)];
+        if (brCount > 1) metaParts.push(`${brCount} branches`);
         if (relTime) metaParts.push(relTime);
+        const metaCls = needsYou ? " warn" : (r.status === "failed" ? " err" : "");
 
-        const row = el("div", { className: "task-item-row" + (isSelected ? " active" : "") },
+        const row = el("div", { className: "task-item-row" + (isSelected ? " active" : ""), role: "listitem" },
           el("button", {
             className: "task-item" + (isSelected ? " active" : ""),
             type: "button",
+            "aria-current": isSelected ? "true" : null,
             onClick: () => {
               appState.selectedRunId = r.id;
               appState.selectedBranchId = r.branches?.[0]?.id || null;
@@ -578,29 +691,29 @@
               el("span", { className: "status-dot " + dotCls }),
               el("span", { className: "task-item-title", text: r.title || r.goal || r.id })
             ),
-            el("div", { className: "task-item-meta", text: metaParts.join(" · ") })
+            el("div", { className: "task-item-meta" + metaCls, text: metaParts.join(" · ") })
           ),
           el("div", { className: "task-row-actions" },
             el("button", {
               className: "task-row-btn",
               type: "button",
               title: "Rename task",
-              text: "✎",
+              "aria-label": "Rename task",
               onClick: (ev) => {
                 ev.stopPropagation();
                 openRenameTaskModal(r);
               },
-            }),
+            }, icon("edit")),
             el("button", {
               className: "task-row-btn danger",
               type: "button",
               title: "Delete task",
-              text: "✕",
+              "aria-label": "Delete task",
               onClick: (ev) => {
                 ev.stopPropagation();
                 confirmDeleteTask(r);
               },
-            })
+            }, icon("trash"))
           )
         );
         list.appendChild(row);
@@ -610,14 +723,14 @@
 
   function openRenameTaskModal(run) {
     const titleIn = el("input", { className: "field-input", type: "text", value: run.title || run.goal || "" });
-    openModal("Rename Task", [
-      el("div", { className: "field full" }, el("span", { className: "field-label", text: "Task Title" }), titleIn),
+    openModal("Rename task", [
+      el("div", { className: "field full" }, el("span", { className: "field-label", text: "Title" }), titleIn),
       el("div", { className: "connector-actions" },
         el("button", { className: "btn-secondary", type: "button", text: "Cancel", onClick: () => closeModal(true) }),
         el("button", {
           className: "btn-primary",
           type: "button",
-          text: "Save Title",
+          text: "Save",
           onClick: async () => {
             const next = titleIn.value.trim();
             if (!next) { showModalError("Title cannot be empty"); return; }
@@ -636,9 +749,9 @@
 
   function confirmDeleteTask(run) {
     confirmModal(
-      "Delete Task",
+      "Delete task",
       `Permanently delete "${run.title || run.goal || run.id}" and clean up its isolated workspace? Project files in your main folder will not be touched.`,
-      "Delete Task",
+      "Delete task",
       async () => {
         await apiPost(`/api/runs/${encodeURIComponent(run.id)}/delete`, {});
         if (appState.selectedRunId === run.id) {
@@ -674,6 +787,7 @@
   }
 
   function renderSplitDesktop() {
+    renderDeskPreview();
     const pane = document.getElementById("desktopSplitPane");
     if (!appState.splitDesktopOpen) {
       pane.classList.add("hidden");
@@ -691,7 +805,7 @@
       ph.classList.add("hidden");
       frame.classList.remove("hidden");
       takeOverBtn.classList.remove("hidden");
-      takeOverBtn.textContent = appState.desktopTakeOver ? "Hand Back Control" : "Take Over";
+      takeOverBtn.textContent = appState.desktopTakeOver ? "Hand back control" : "Take over";
       takeOverBtn.className = (appState.desktopTakeOver ? "btn-primary" : "btn-secondary") + " btn-sm";
       shield.classList.toggle("hidden", Boolean(appState.desktopTakeOver));
       const src = desk.proxy_url || desk.novnc_url;
@@ -709,6 +823,35 @@
         frame.removeAttribute("src");
         frame.removeAttribute("data-src");
       }
+    }
+  }
+
+  // Inspector thumbnail: a view-only copy of the agent's desktop. The iframe is kept between
+  // renders and only re-pointed when its address changes, so refreshes do not reconnect it.
+  function renderDeskPreview() {
+    const box = document.getElementById("deskPreviewBox");
+    const empty = document.getElementById("deskPreviewEmpty");
+    const frame = document.getElementById("deskPreviewFrame");
+    const pill = document.getElementById("deskPreviewPill");
+    if (!box || !frame) return;
+    const desk = appState.harness?.desktop;
+    const running = Boolean(desk?.running);
+    // A second live connection is pointless while the same desktop is open beside the task.
+    const show = running && !appState.splitDesktopOpen;
+    pill.textContent = running ? "Live" : "Stopped";
+    pill.className = "pill" + (running ? " ok" : "");
+    box.classList.toggle("hidden", !show);
+    empty.classList.toggle("hidden", running);
+    const base = show ? (desk.proxy_url || desk.novnc_url || "") : "";
+    const src = base ? base + (base.includes("?") ? "&" : "?") + "view_only=true" : "";
+    if (src) {
+      if (frame.getAttribute("data-src") !== src) {
+        frame.setAttribute("data-src", src);
+        frame.src = src;
+      }
+    } else if (frame.getAttribute("data-src")) {
+      frame.removeAttribute("data-src");
+      frame.removeAttribute("src");
     }
   }
 
@@ -829,6 +972,63 @@
     }
   }
 
+  // Changed files for the inspector. The diff is fetched once per (branch, change count, step count)
+  // and the panel re-renders when it arrives.
+  const diffSummaryCache = new Map();
+  function renderChangedFileList(branch, changedCount) {
+    const key = `${branch.id}:${changedCount}:${(branch.steps || []).length}`;
+    const cached = diffSummaryCache.get(key);
+    if (!cached) {
+      diffSummaryCache.set(key, { loading: true, files: [] });
+      apiGet(`/api/branches/${encodeURIComponent(branch.id)}/diff`)
+        .then((diff) => {
+          diffSummaryCache.set(key, { loading: false, files: diff.files || [] });
+          if (appState.view === "tasks" && getSelectedBranch(getSelectedRun())?.id === branch.id) renderTasksView();
+        })
+        .catch(() => diffSummaryCache.set(key, { loading: false, files: [] }));
+    }
+    const files = cached?.files || [];
+    if (files.length === 0) {
+      return el("div", { className: "insp-text", text: `${changedCount} changed file${changedCount === 1 ? "" : "s"} in the isolated workspace.` });
+    }
+    const maxRows = 6;
+    const list = el("ul", { className: "file-list" });
+    for (const f of files.slice(0, maxRows)) {
+      let added = 0;
+      let removed = 0;
+      for (const line of String(f.unified_diff || "").split("\n")) {
+        if (line.startsWith("+") && !line.startsWith("+++")) added++;
+        else if (line.startsWith("-") && !line.startsWith("---")) removed++;
+      }
+      list.appendChild(
+        el("li", { className: "file-row" },
+          el("span", { className: "file-status " + (f.status === "added" ? "ok" : f.status === "deleted" ? "err" : "mod"), text: f.status === "added" ? "A" : f.status === "deleted" ? "D" : "M", title: f.status }),
+          el("span", { className: "file-path", text: f.path, title: f.path }),
+          el("span", { className: "file-count" },
+            added ? el("span", { className: "diff-plus", text: `+${added}` }) : null,
+            removed ? el("span", { className: "diff-minus", text: `-${removed}` }) : null
+          )
+        )
+      );
+    }
+    if (files.length > maxRows) {
+      list.appendChild(el("li", { className: "file-row muted", text: `and ${files.length - maxRows} more` }));
+    }
+    return list;
+  }
+
+  function renderDiffPre(text) {
+    const pre = el("pre", { className: "diff-pre" });
+    for (const line of String(text).split("\n")) {
+      let cls = "diff-line";
+      if (line.startsWith("@@")) cls += " diff-hunk";
+      else if (line.startsWith("+") && !line.startsWith("+++")) cls += " diff-add";
+      else if (line.startsWith("-") && !line.startsWith("---")) cls += " diff-del";
+      pre.appendChild(el("span", { className: cls, text: line + "\n" }));
+    }
+    return pre;
+  }
+
   async function openBranchDiffModal(branch) {
     try {
       const diff = await apiGet(`/api/branches/${encodeURIComponent(branch.id)}/diff`);
@@ -844,18 +1044,18 @@
             el("span", { text: f.path }),
             el("span", { className: "pill " + pillCls, text: f.status })
           ),
-          f.unified_diff ? el("pre", { className: "diff-pre", text: f.unified_diff }) : null
+          f.unified_diff ? renderDiffPre(f.unified_diff) : null
         );
       });
-      openModal(`Review Workspace Changes (${files.length} file${files.length === 1 ? "" : "s"})`, [
-        el("p", { className: "connector-desc", text: "These edits were made inside soma's isolated sandbox workspace. Click Apply to Project to merge them into your main project folder." }),
+      openModal(`Review changes (${files.length} file${files.length === 1 ? "" : "s"})`, [
+        el("p", { className: "connector-desc", text: "These edits were made in soma's isolated workspace. Apply them to copy them into your project folder." }),
         ...fileNodes,
         el("div", { className: "connector-actions" },
           el("button", { className: "btn-secondary", type: "button", text: "Close", onClick: () => closeModal(true) }),
           el("button", {
             className: "btn-primary",
             type: "button",
-            text: "Apply to Project",
+            text: "Apply to project",
             onClick: async () => {
               try {
                 await applyBranchToProject(branch);
@@ -876,6 +1076,460 @@
     const total = (rep.added_files?.length || 0) + (rep.modified_files?.length || 0) + (rep.deleted_files?.length || 0);
     await refreshAll();
     showToast(total > 0 ? `Applied ${total} file(s) to project workspace` : "Workspace is already up to date");
+  }
+
+  // Start screen inspector: what this soma instance will actually do, read from live state,
+  // so the page never promises a sandbox or an isolated workspace that is not there.
+  function renderInstancePanel(show) {
+    const panel = document.getElementById("instancePanel");
+    if (!panel) return;
+    const st = appState.state;
+    if (!show || !st) {
+      panel.classList.add("hidden");
+      return;
+    }
+    const prov = appState.harness?.provider || {};
+    const direct = prov.workspace_strategy === "direct";
+    const rows = [
+      ["Model", st.provider_mode === "read-only" ? "Not configured" : resolveEffectiveModelLabel(), st.provider_mode === "read-only" ? "warn" : ""],
+      ["Shell sandbox", st.sandbox_ready ? `On (${st.sandbox_name})` : "Unavailable, shell commands are refused", st.sandbox_ready ? "ok" : "warn"],
+      ["Your files", direct ? "Edited directly in the project folder" : "Untouched until you apply changes", direct ? "warn" : "ok"],
+      ["Risky actions", prov.autonomy_mode === "autonomous" ? "Only irreversible ones wait for you" : "Wait for your approval", ""],
+      ["Every step", "Recorded and replayable", ""],
+      ["Remote access", appState.harness?.tunnel?.running ? "On, through a Cloudflare tunnel" : "Off", appState.harness?.tunnel?.running ? "ok" : ""],
+    ];
+    panel.classList.remove("hidden");
+    panel.replaceChildren(
+      el("div", { className: "insp-head" }, el("span", { text: "This instance" })),
+      el("div", { className: "insp-body" },
+        el("div", { className: "details-grid" },
+          ...rows.map(([label, value, cls]) => el("div", { className: "detail-stat" },
+            el("div", { className: "detail-stat-label", text: label }),
+            el("div", { className: "detail-stat-val " + cls, text: value })
+          ))
+        ),
+        el("div", { className: "insp-actions" },
+          el("button", { className: "btn-secondary btn-sm", type: "button", text: "Open the setup guide", onClick: () => openSetup(0) }),
+          el("button", {
+            className: "btn-secondary btn-sm", type: "button", text: "Remote access",
+            onClick: () => { appState.harnessTab = "remote"; switchView("harness"); },
+          })
+        )
+      )
+    );
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Setup guide: model, safety, remote access, first task. It replaces the start screen while open.
+  // Each step is built once and kept, because the tasks view re-renders on every state refresh and
+  // must not wipe what the person is typing.
+  // ---------------------------------------------------------------------------------------------
+  const setup = { open: false, step: 0, dismissed: false, generatedToken: "" };
+  const SETUP_STEPS = ["Model", "Safety", "Remote access", "First task"];
+  const CLOUDFLARED_INSTALL = [
+    ["Windows", "winget install Cloudflare.cloudflared"],
+    ["macOS", "brew install cloudflared"],
+    ["Linux", "See developers.cloudflare.com for your distribution's package"],
+  ];
+
+  function setupShouldAutoOpen() {
+    let done = false;
+    try { done = localStorage.getItem("soma_setup_done") === "1"; } catch (_) {}
+    return !done && !setup.dismissed && appState.state?.provider_mode === "read-only";
+  }
+
+  function openSetup(step = 0) {
+    setup.open = true;
+    setup.step = step;
+    appState.selectedRunId = null;
+    appState.selectedBranchId = null;
+    renderChrome();
+    switchView("tasks");
+    renderSetup();
+  }
+
+  function closeSetup(finished) {
+    setup.open = false;
+    setup.dismissed = true;
+    if (finished) {
+      try { localStorage.setItem("soma_setup_done", "1"); } catch (_) {}
+    }
+    renderTasksView();
+  }
+
+  function setupGo(step) {
+    setup.step = step;
+    renderSetup();
+  }
+
+  function setupField(label, control, hint) {
+    return el("label", { className: "field" },
+      el("span", { className: "field-label", text: label }),
+      control,
+      hint ? el("span", { className: "muted caption-text", text: hint }) : null
+    );
+  }
+
+  function setupChoices(name, current, options) {
+    const group = el("div", { className: "choice-list", role: "radiogroup" });
+    for (const opt of options) {
+      group.appendChild(
+        el("label", { className: "choice" },
+          el("input", { type: "radio", name, value: opt.value, checked: opt.value === current }),
+          el("span", { className: "choice-body" },
+            el("span", { className: "choice-title", text: opt.title }),
+            el("span", { className: "choice-desc", text: opt.desc })
+          )
+        )
+      );
+    }
+    group.read = () => group.querySelector("input:checked")?.value || current;
+    return group;
+  }
+
+  function renderSetup() {
+    const root = document.getElementById("setupWizard");
+    if (!root) return;
+    const stage = document.getElementById("tasksStage");
+    stage.classList.toggle("setup-open", setup.open);
+    root.classList.toggle("hidden", !setup.open);
+    if (!setup.open) {
+      root.replaceChildren();
+      return;
+    }
+    const har = appState.harness || {};
+    const st = appState.state || {};
+    const errBox = el("div", { className: "modal-error hidden", role: "alert" });
+    const fail = (e) => {
+      errBox.textContent = e?.message || String(e);
+      errBox.classList.remove("hidden");
+    };
+
+    const steps = el("ol", { className: "setup-steps" },
+      ...SETUP_STEPS.map((label, i) =>
+        el("li", {
+          className: "setup-step" + (i === setup.step ? " current" : i < setup.step ? " done" : ""),
+          "aria-current": i === setup.step ? "step" : null,
+        },
+          el("span", { className: "setup-step-num", text: String(i + 1) }),
+          el("span", { className: "setup-step-label", text: label })
+        )
+      )
+    );
+
+    let body;
+    if (setup.step === 0) body = setupStepModel(har, st, fail);
+    else if (setup.step === 1) body = setupStepSafety(har, st, fail);
+    else if (setup.step === 2) body = setupStepRemote(har, fail);
+    else body = setupStepFirstTask(har, st);
+
+    root.replaceChildren(
+      el("div", { className: "setup-head" },
+        el("div", null,
+          el("h2", { className: "hero-title", text: "Set up soma" }),
+          el("p", { className: "setup-progress", text: `Step ${setup.step + 1} of ${SETUP_STEPS.length}: ${SETUP_STEPS[setup.step]}` })
+        ),
+        el("button", { className: "btn-secondary btn-sm", type: "button", text: "Skip setup", onClick: () => closeSetup(true) })
+      ),
+      steps,
+      errBox,
+      body
+    );
+    const first = root.querySelector(".setup-body input:not([type=radio]), .setup-body select");
+    if (first && window.innerWidth > 860) first.focus();
+  }
+
+  // Step 1: connect a model.
+  function setupStepModel(har, st, fail) {
+    const presets = har.provider_presets || [];
+    const presetByID = Object.fromEntries(presets.map((pp) => [pp.id, pp]));
+    const accs = har.accounts || [];
+
+    const provSel = el("select", { className: "select-input" },
+      ...presets.map((pp) => el("option", { value: pp.id, text: pp.name })),
+      el("option", { value: "openai_compat", text: "Another OpenAI-compatible API" }),
+      el("option", { value: "mock", text: "No model yet: try soma with the built-in mock" })
+    );
+    const keyIn = el("input", { className: "field-input", type: "password", autocomplete: "off", placeholder: "Paste your API key" });
+    const baseIn = el("input", { className: "field-input", type: "url", placeholder: "https://api.example.com/v1" });
+    const modelSel = el("select", { className: "select-input" });
+    const modelIn = el("input", { className: "field-input", type: "text", placeholder: "Model ID" });
+    const modelNote = el("span", { className: "muted caption-text", text: "" });
+    const keyField = setupField("API key", keyIn, "Stored on this machine only. soma never passes it into the sandbox.");
+    const baseField = setupField("API base URL", baseIn);
+
+    const fillModels = (models, source, warning) => {
+      const cur = modelIn.value.trim();
+      const list = Array.from(new Set([...(models || []), cur].filter(Boolean)));
+      modelSel.replaceChildren(
+        el("option", { value: "", text: list.length ? "Choose a model" : "Type a model ID below" }),
+        ...list.map((m) => el("option", { value: m, text: m, selected: m === cur }))
+      );
+      if (!cur && list.length) {
+        modelIn.value = list[0];
+        modelSel.value = list[0];
+      }
+      modelNote.textContent = source === "live"
+        ? `${models.length} model${models.length === 1 ? "" : "s"} loaded from the provider.`
+        : (warning ? `Showing suggestions (${warning}). Paste a key to load the live list.` : "Showing suggested models.");
+    };
+    let seq = 0;
+    const loadModels = async () => {
+      const mine = ++seq;
+      modelNote.textContent = "Loading models";
+      try {
+        const res = await apiPost("/api/harness/models", {
+          provider: provSel.value,
+          api_base: baseIn.value.trim(),
+          api_key: keyIn.value.trim(),
+          account_id: "",
+        });
+        if (mine === seq) fillModels(res.models || [], res.source, res.warning);
+      } catch (e) {
+        if (mine === seq) modelNote.textContent = `Could not load models: ${e.message}`;
+      }
+    };
+    modelSel.addEventListener("change", () => { if (modelSel.value) modelIn.value = modelSel.value; });
+
+    const syncProvider = () => {
+      const pv = provSel.value;
+      const chosen = presetByID[pv];
+      const isMock = pv === "mock";
+      const isLocal = isMock || chosen?.category === "local";
+      keyField.classList.toggle("hidden", isMock);
+      baseField.classList.toggle("hidden", isMock || (Boolean(chosen) && pv !== "openai_compat" && !isLocal));
+      keyIn.placeholder = isLocal ? "Optional for a local model" : (chosen?.env_var ? `Paste your key, or set ${chosen.env_var}` : "Paste your API key");
+      baseIn.value = chosen?.base_url || "";
+      modelIn.value = isMock ? "mock-worker-v1" : (chosen?.default_model || "");
+      loadModels();
+    };
+    provSel.addEventListener("change", syncProvider);
+    let debounce = null;
+    keyIn.addEventListener("input", () => {
+      clearTimeout(debounce);
+      if (keyIn.value.trim().length >= 8) debounce = setTimeout(loadModels, 500);
+    });
+    syncProvider();
+
+    const save = async (ev) => {
+      const btn = ev.currentTarget;
+      const pv = provSel.value;
+      const chosen = presetByID[pv];
+      if (!modelIn.value.trim()) { fail(new Error("Choose or type a model ID first.")); return; }
+      let id = (pv || "model").replace(/[^a-z0-9-_]/gi, "-").toLowerCase();
+      if (accs.some((a) => a.id === id)) {
+        let n = 2;
+        while (accs.some((a) => a.id === `${id}-${n}`)) n++;
+        id = `${id}-${n}`;
+      }
+      const billing = pv === "mock" ? "local" : (chosen?.suggested_billing_mode || "metered");
+      btn.disabled = true;
+      try {
+        appState.harness = await apiPost("/api/harness/accounts", {
+          ID: id,
+          Provider: pv,
+          ModelID: modelIn.value.trim(),
+          BillingMode: billing,
+          MaxConcurrent: 2,
+          DailyBudgetUSD: billing === "metered" ? 10 : 0,
+          api_base: baseIn.value.trim(),
+          api_key: keyIn.value.trim(),
+          role: "default",
+          set_default: true,
+        });
+        await refreshAll();
+        setupGo(1);
+      } catch (e) {
+        fail(e);
+        btn.disabled = false;
+      }
+    };
+
+    return el("div", { className: "setup-body" },
+      el("h3", { className: "setup-title", text: "Which model should soma use?" }),
+      el("p", { className: "setup-lead", text: "soma needs one language model to work. You can add more later, for example a cheaper one for small tasks." }),
+      accs.length > 0
+        ? el("div", { className: "info-banner inline-row" },
+            el("span", { text: `Already connected: ${accs.map((a) => a.model_id || a.id).join(", ")}.` }),
+            el("button", { className: "btn-secondary btn-sm", type: "button", text: "Keep it and continue", onClick: () => setupGo(1) })
+          )
+        : null,
+      el("div", { className: "form-grid" },
+        el("div", { className: "field full" }, setupField("Provider", provSel)),
+        el("div", { className: "field full" }, keyField, baseField),
+        el("div", { className: "field full" }, setupField("Model", modelSel)),
+        el("div", { className: "field full" }, setupField("Or type a model ID", modelIn), modelNote)
+      ),
+      el("div", { className: "setup-actions" },
+        el("button", { className: "btn-primary", type: "button", text: "Save and continue", onClick: save })
+      )
+    );
+  }
+
+  // Step 2: how careful soma is with files and risky actions.
+  function setupStepSafety(har, st, fail) {
+    const p = har.provider || {};
+    const curStrat = p.workspace_strategy === "direct" ? "direct" : (p.workspace_strategy === "copy" || p.workspace_strategy === "copy_snapshot" ? "copy" : "worktree");
+    const files = setupChoices("setupFiles", curStrat, [
+      { value: "worktree", title: "Work in a separate copy (recommended)", desc: "For Git projects. soma edits an isolated worktree and you review the diff before anything reaches your files." },
+      { value: "copy", title: "Work in a snapshot copy", desc: "The same protection for folders that are not Git repositories." },
+      { value: "direct", title: "Edit my files directly", desc: "Fastest, with no review step. Changes land in your project immediately." },
+    ]);
+    const auto = setupChoices("setupAutonomy", p.autonomy_mode === "autonomous" ? "autonomous" : "standard", [
+      { value: "standard", title: "Ask me first (recommended)", desc: "Anything that leaves the sandbox after reading the web, or cannot be undone, waits for your approval." },
+      { value: "autonomous", title: "High autonomy", desc: "soma approves external actions itself and asks only before irreversible ones." },
+    ]);
+    const save = async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        appState.harness = await apiPost("/api/harness/provider", {
+          provider_type: p.provider_type,
+          api_base: p.api_base,
+          model_id: p.model_id,
+          embed_url: p.embed_url || "",
+          embed_model: p.embed_model || "",
+          max_turns: Number(p.max_turns) || 15,
+          workspace_strategy: files.read(),
+          sandbox_mode: p.sandbox_mode || "auto",
+          allow_sandbox_network: Boolean(p.allow_sandbox_network),
+          autonomy_mode: auto.read(),
+        });
+        await refreshAll();
+        setupGo(2);
+      } catch (e) {
+        fail(e);
+        btn.disabled = false;
+      }
+    };
+    return el("div", { className: "setup-body" },
+      el("h3", { className: "setup-title", text: "How careful should soma be?" }),
+      el("p", { className: "setup-lead", text: "These are the two choices that matter most. Both can be changed later in Settings." }),
+      el("div", { className: "setup-group" }, el("div", { className: "field-label", text: "Where soma makes its edits" }), files),
+      el("div", { className: "setup-group" }, el("div", { className: "field-label", text: "Risky actions" }), auto),
+      el("div", { className: "info-banner" },
+        el("strong", { text: st.sandbox_ready ? `Shell sandbox: on (${st.sandbox_name}). ` : "Shell sandbox: not available on this machine. " }),
+        el("span", { text: st.sandbox_ready
+          ? "Commands soma runs cannot reach your network or files outside the workspace."
+          : "soma will refuse to run shell commands here rather than run them unprotected. File edits and the agent desktop still work." })
+      ),
+      el("div", { className: "setup-actions" },
+        el("button", { className: "btn-secondary", type: "button", text: "Back", onClick: () => setupGo(0) }),
+        el("button", { className: "btn-primary", type: "button", text: "Save and continue", onClick: save })
+      )
+    );
+  }
+
+  // Step 3 (optional): reach this dashboard from a phone through a Cloudflare tunnel.
+  function setupStepRemote(har, fail) {
+    const tun = har.tunnel || {};
+    const nodes = [
+      el("h3", { className: "setup-title", text: "Use soma from your phone?" }),
+      el("p", { className: "setup-lead", text: "Optional. soma can open a secure Cloudflare tunnel so you can check on tasks and approve actions from another device. An access token is always required to sign in." }),
+    ];
+    const next = el("button", { className: "btn-primary", type: "button", text: tun.running ? "Continue" : "Skip for now", onClick: () => setupGo(3) });
+    const back = el("button", { className: "btn-secondary", type: "button", text: "Back", onClick: () => setupGo(1) });
+
+    if (tun.running && tun.public_url) {
+      nodes.push(
+        el("div", { className: "info-banner" },
+          el("div", { className: "field-label", text: "Your address" }),
+          el("div", { className: "inline-row" },
+            el("a", { href: tun.public_url, target: "_blank", rel: "noopener", className: "mono-box", text: tun.public_url }),
+            el("button", { className: "btn-secondary btn-sm", type: "button", text: "Copy address", onClick: () => copyToClipboard(tun.public_url, "Address") })
+          )
+        )
+      );
+      if (setup.generatedToken) {
+        nodes.push(
+          el("div", { className: "info-banner" },
+            el("div", { className: "field-label", text: "Access token: save it now, it is shown only once" }),
+            el("pre", { className: "code-block", text: setup.generatedToken }),
+            el("button", { className: "btn-secondary btn-sm", type: "button", text: "Copy token", onClick: () => copyToClipboard(setup.generatedToken, "Access token") })
+          )
+        );
+      }
+      nodes.push(el("div", { className: "setup-actions" }, back, next));
+    } else if (!tun.installed) {
+      nodes.push(
+        el("div", { className: "info-banner" },
+          el("strong", { text: "cloudflared is not installed on this machine. " }),
+          el("span", { text: "Install it, then check again:" }),
+          el("dl", { className: "install-list" },
+            ...CLOUDFLARED_INSTALL.map(([os, cmd]) => el("div", null, el("dt", { text: os }), el("dd", { className: "mono-box", text: cmd })))
+          )
+        ),
+        el("div", { className: "setup-actions" },
+          back,
+          el("button", {
+            className: "btn-secondary", type: "button", text: "Check again",
+            onClick: async () => { try { await refreshAllNow(); } catch (e) { fail(e); } renderSetup(); },
+          }),
+          next
+        )
+      );
+    } else {
+      nodes.push(
+        tun.last_error ? el("div", { className: "modal-error", text: `Last tunnel error: ${tun.last_error}` }) : null,
+        el("div", { className: "setup-actions" },
+          back,
+          el("button", {
+            className: "btn-secondary", type: "button", text: "Start a tunnel",
+            onClick: async (ev) => {
+              const btn = ev.currentTarget;
+              btn.disabled = true;
+              btn.textContent = "Starting";
+              try {
+                const res = await apiPost("/api/tunnel/start", {});
+                appState.harness = res.harness;
+                setup.generatedToken = res.generated_auth_token || "";
+                await refreshAll();
+                renderSetup();
+              } catch (e) {
+                fail(e);
+                btn.disabled = false;
+                btn.textContent = "Start a tunnel";
+              }
+            },
+          }),
+          next
+        )
+      );
+    }
+    return el("div", { className: "setup-body" }, ...nodes.filter(Boolean));
+  }
+
+  // Step 4: hand over to a first task.
+  function setupStepFirstTask(har, st) {
+    const ready = st.provider_mode !== "read-only";
+    const starters = [
+      ["Summarize this project", "Explore this workspace and summarize how it is structured."],
+      ["Run the tests and fix failures", "Run the test suite, diagnose any failures, and propose a fix."],
+      ["Review recent changes", "Audit recent changes for bugs, edge cases, or security issues."],
+    ];
+    const pick = (prompt) => {
+      closeSetup(true);
+      const goalInput = document.getElementById("goalInput");
+      goalInput.value = prompt;
+      document.getElementById("goalForm").classList.toggle("has-text", prompt.length > 0);
+      autoResizeGoalInput();
+      goalInput.focus();
+    };
+    return el("div", { className: "setup-body" },
+      el("h3", { className: "setup-title", text: ready ? "soma is ready" : "Almost there" }),
+      el("p", { className: "setup-lead", text: ready
+        ? "Pick a first task, or write your own. You will see every step, and nothing reaches your project until you say so."
+        : "No model is connected yet, so tasks cannot start. Go back to step 1 to add one." }),
+      ready
+        ? el("div", { className: "starter-chips" },
+            ...starters.map(([label, prompt]) => el("button", { className: "starter-chip", type: "button", text: label, onClick: () => pick(prompt) }))
+          )
+        : null,
+      el("div", { className: "setup-actions" },
+        el("button", { className: "btn-secondary", type: "button", text: "Back", onClick: () => setupGo(ready ? 2 : 0) }),
+        el("button", { className: "btn-primary", type: "button", text: ready ? "Write my own task" : "Finish anyway", onClick: () => pick("") })
+      )
+    );
   }
 
   function renderTasksView() {
@@ -899,6 +1553,7 @@
     const verifyBtn = document.getElementById("verifyBtn");
 
     renderSplitDesktop();
+    renderDeskPreview();
 
     // Empty Home State
     if (!run) {
@@ -912,23 +1567,29 @@
       statusPill.classList.add("hidden");
       branchSel.classList.add("hidden");
       [stopBtn, resumeBtn, detailsBtn, forkBtn, verifyBtn].forEach((b) => b.classList.add("hidden"));
+      document.getElementById("inspNotice").classList.add("hidden");
       document.getElementById("detailsDrawer").classList.add("hidden");
+      document.getElementById("runStatusPanel").classList.add("hidden");
+      document.getElementById("tasksWorkspace").classList.toggle("inspector-closed", !appState.detailsOpen);
+      renderInstancePanel(true);
+      if (!setup.open && setupShouldAutoOpen()) {
+        setup.open = true;
+        renderSetup();
+      }
+      stage.classList.toggle("setup-open", setup.open);
+      document.getElementById("setupWizard").classList.toggle("hidden", !setup.open);
 
       const setupCallout = document.getElementById("heroSetupCallout");
       if (setupCallout) {
         if (appState.state?.provider_mode === "read-only") {
           setupCallout.classList.remove("hidden");
           setupCallout.replaceChildren(
-            el("span", { text: "Connect an AI provider (OpenRouter, Anthropic, OpenAI, Ollama, or Mock) to start running tasks." }),
+            el("span", { text: "Connect a model provider (OpenRouter, Anthropic, OpenAI, Ollama or the built-in mock) before starting a task." }),
             el("button", {
               className: "btn-primary btn-sm",
               type: "button",
-              text: "+ Add AI Model",
-              onClick: () => {
-                appState.harnessTab = "provider";
-                appState.openAddModelOnRender = true;
-                switchView("harness");
-              },
+              text: "Set up soma",
+              onClick: () => openSetup(0),
             })
           );
         } else {
@@ -939,6 +1600,8 @@
     }
 
     appShell.classList.add("has-active-task");
+    if (setup.open) { setup.open = false; renderSetup(); }
+    renderInstancePanel(false);
     topbar.classList.remove("hidden");
     stage.classList.remove("empty-mode");
     hero.classList.add("hidden");
@@ -946,19 +1609,15 @@
 
     titleEl.textContent = run.title || run.goal;
     const activeStatus = branch?.status || run.status;
-    statusPill.textContent = activeStatus;
-    statusPill.className = "pill " + (
-      activeStatus === "completed" ? "ok" :
-      activeStatus === "running" ? "running" :
-      activeStatus === "failed" ? "err" : "warn"
-    );
+    statusPill.textContent = statusLabel(activeStatus);
+    statusPill.className = "pill " + statusClass(activeStatus);
 
     const branches = run.branches || [];
     if (branches.length > 1) {
       branchSel.classList.remove("hidden");
       branchSel.replaceChildren(
         ...branches.map((b) =>
-          el("option", { value: b.id, text: `${b.label || b.id} (${b.status})`, selected: branch && b.id === branch.id })
+          el("option", { value: b.id, text: `${b.label || b.id} (${statusLabel(b.status).toLowerCase()})`, selected: branch && b.id === branch.id })
         )
       );
     } else {
@@ -975,119 +1634,231 @@
     forkBtn.classList.toggle("hidden", !branch || !(branch.steps?.length > 0));
     verifyBtn.classList.toggle("hidden", !branch || !(branch.steps?.length > 0));
 
-    // Workspace Changes Diff & Apply Bar
-    if (branch && branch.changed_files_count > 0) {
-      changesBar.classList.remove("hidden");
-      const cnt = branch.changed_files_count;
-      changesBar.replaceChildren(
-        el("div", { className: "task-banner-title" },
-          el("span", { className: "status-dot ok" }),
-          el("span", { text: `${cnt} changed file${cnt === 1 ? "" : "s"}` })
-        ),
-        el("div", { className: "connector-actions" },
-          el("button", {
-            className: "btn-secondary btn-sm",
-            type: "button",
-            text: "Review Diff",
-            onClick: () => openBranchDiffModal(branch),
-          }),
-          el("button", {
-            className: "btn-primary btn-sm",
-            type: "button",
-            text: "Apply to Project",
-            onClick: async () => {
-              try {
-                await applyBranchToProject(branch);
-              } catch (e) { showErrorToast(e); }
-            },
-          })
-        )
-      );
-    } else {
-      changesBar.classList.add("hidden");
-    }
-
-    // Inline Pending Approval Banner for this Run/Branch
-    const pendingForRun = (appState.state?.inbox || []).filter(
-      (it) => it.status === "pending" && (it.run_id === run.id || (branch && it.branch_id === branch.id))
+    // ---- Inspector: what this task needs, where it stands, what it changed ----
+    const pendingForRun = pendingApprovalsFor(run, branch);
+    const changedCount = branch?.changed_files_count || 0;
+    const panelHead = (label, count) => el("div", { className: "insp-head" },
+      el("span", { text: label }),
+      count ? el("span", { className: "insp-count", text: String(count) }) : null
     );
+
+    // Needs you: pending approvals are never hidden behind a menu.
     if (pendingForRun.length > 0) {
       const firstApp = pendingForRun[0];
+      // Approving is what resumes the task, so a second, separate Resume would only compete with it.
+      resumeBtn.classList.add("hidden");
       inlineAppBar.classList.remove("hidden");
       inlineAppBar.replaceChildren(
-        el("div", { className: "task-banner-title" },
-          el("span", { className: "status-dot warn" }),
-          el("span", { text: `Approval needed: ${firstApp.title}` })
-        ),
-        el("div", { className: "connector-actions" },
-          el("button", {
-            className: "btn-secondary btn-sm",
-            type: "button",
-            text: "Inspect",
-            onClick: () => openApprovalInspectModal(firstApp),
-          }),
-          el("button", {
-            className: "btn-primary btn-sm",
-            type: "button",
-            text: "Approve & Resume",
-            onClick: async () => {
-              try {
-                const res = await apiPost(`/api/inbox/${encodeURIComponent(firstApp.id)}/approve`, {});
-                await refreshAll();
-                showToast(res.resumed ? "Approved — resuming task" : "Approved");
-              } catch (e) { showErrorToast(e); }
-            },
-          }),
-          el("button", {
-            className: "btn-secondary btn-sm",
-            type: "button",
-            text: "Dismiss",
-            onClick: async () => {
-              try {
-                await apiPost(`/api/inbox/${encodeURIComponent(firstApp.id)}/dismiss`, {});
-                await refreshAll();
-                showToast("Dismissed");
-              } catch (e) { showErrorToast(e); }
-            },
-          })
+        panelHead("Needs you", pendingForRun.length > 1 ? pendingForRun.length : 0),
+        el("div", { className: "insp-body" },
+          el("div", { className: "insp-title", text: firstApp.title }),
+          el("div", { className: "insp-text", text: "The task is paused until you decide. Nothing has been sent or changed outside the sandbox." }),
+          el("div", { className: "insp-actions" },
+            el("button", {
+              className: "btn-primary btn-sm",
+              type: "button",
+              text: "Approve and resume",
+              onClick: async () => {
+                try {
+                  const res = await apiPost(`/api/inbox/${encodeURIComponent(firstApp.id)}/approve`, {});
+                  await refreshAll();
+                  showToast(res.resumed ? "Approved. Resuming the task." : "Approved");
+                } catch (e) { showErrorToast(e); }
+              },
+            }),
+            el("button", {
+              className: "btn-secondary btn-sm",
+              type: "button",
+              text: "Inspect",
+              onClick: () => openApprovalInspectModal(firstApp),
+            }),
+            el("button", {
+              className: "btn-danger btn-sm push",
+              type: "button",
+              text: "Dismiss",
+              onClick: async () => {
+                try {
+                  await apiPost(`/api/inbox/${encodeURIComponent(firstApp.id)}/dismiss`, {});
+                  await refreshAll();
+                  showToast("Dismissed");
+                } catch (e) { showErrorToast(e); }
+              },
+            })
+          )
         )
       );
     } else {
       inlineAppBar.classList.add("hidden");
     }
 
-    // Human-readable Details drawer
+    // Status: the run as an ordered list of real stages.
+    const statusPanel = document.getElementById("runStatusPanel");
+    if (branch) {
+      const stepTotal = (branch.steps || []).filter((x) => x.step_type !== "user_message").length;
+      const stages = [];
+      stages.push({ cls: "done", label: "Started", note: formatRelativeTime(run.created_at) });
+      if (isRunning) {
+        stages.push({ cls: "active", label: branch.active_tool ? `Working: ${branch.active_tool}` : "Working", note: `${stepTotal} step${stepTotal === 1 ? "" : "s"}` });
+      } else if (stepTotal > 0) {
+        stages.push({ cls: "done", label: "Worked", note: `${stepTotal} step${stepTotal === 1 ? "" : "s"}` });
+      }
+      if (pendingForRun.length > 0) {
+        stages.push({ cls: "wait", label: "Waiting for your approval", note: "" });
+      }
+      if (branch.contracts_total > 0) {
+        const allPassed = branch.contracts_passed === branch.contracts_total;
+        const settled = isCompleted || branch.status === "failed";
+        stages.push({
+          cls: allPassed ? "done" : (settled ? "fail" : (branch.status === "verifying" ? "active" : "todo")),
+          label: allPassed ? "Verified" : (settled ? "Verification failed" : "Verification"),
+          note: `${branch.contracts_passed}/${branch.contracts_total} checks`,
+        });
+      }
+      if (!branch.contracts_total && isCompleted) {
+        // Finished is not the same as proven: say so when no external check was set for this task.
+        stages.push({ cls: "todo", label: "Not verified", note: "no checks set" });
+      }
+      if (isCompleted) {
+        stages.push({ cls: "done", label: "Finished", note: formatRelativeTime(run.updated_at) });
+      } else if (branch.status === "failed" || branch.status === "abandoned") {
+        stages.push({ cls: "fail", label: statusLabel(branch.status), note: formatRelativeTime(run.updated_at) });
+      } else if (!isRunning && pendingForRun.length === 0) {
+        stages.push({ cls: "wait", label: statusLabel(branch.status), note: "Resume to continue" });
+      } else {
+        stages.push({ cls: "todo", label: "Finish", note: "" });
+      }
+      if (changedCount > 0) {
+        stages.push({ cls: "info", label: "Changes not applied yet", note: `${changedCount} file${changedCount === 1 ? "" : "s"}` });
+      }
+      statusPanel.classList.remove("hidden");
+      statusPanel.replaceChildren(
+        panelHead("Status"),
+        el("div", { className: "insp-body" },
+          el("ol", { className: "stage-list" },
+            ...stages.map((sg) => el("li", { className: "stage " + sg.cls },
+              el("span", { className: "stage-mark" }),
+              el("span", { className: "stage-label", text: sg.label }),
+              el("span", { className: "stage-note", text: sg.note || "" })
+            ))
+          )
+        )
+      );
+    } else {
+      statusPanel.classList.add("hidden");
+    }
+
+    // Changes: edits stay in the isolated workspace until applied.
+    if (branch && changedCount > 0) {
+      changesBar.classList.remove("hidden");
+      changesBar.replaceChildren(
+        panelHead("Changes", changedCount),
+        el("div", { className: "insp-body" },
+          renderChangedFileList(branch, changedCount),
+          el("div", { className: "insp-text", text: `Your project is untouched until you apply ${changedCount === 1 ? "this change" : "these changes"}.` }),
+          el("div", { className: "insp-actions" },
+            el("button", {
+              className: "btn-primary btn-sm",
+              type: "button",
+              text: "Review changes",
+              onClick: () => openBranchDiffModal(branch),
+            }),
+            el("button", {
+              className: "btn-secondary btn-sm",
+              type: "button",
+              text: "Apply to project",
+              onClick: async () => {
+                try {
+                  await applyBranchToProject(branch);
+                } catch (e) { showErrorToast(e); }
+              },
+            })
+          )
+        )
+      );
+    } else {
+      changesBar.classList.add("hidden");
+    }
+
+    // Details: figures a developer reaches for, always in the same place.
     const drawer = document.getElementById("detailsDrawer");
-    if (appState.detailsOpen && branch) {
+    if (branch) {
       drawer.classList.remove("hidden");
       const ft = branch.frame_tokens || { l0: 0, l1: 0, l2: 0, l3: 0, total: 0 };
+      const cachePct = Math.max(0, Math.min(100, Number(branch.cache_hit_pct) || 0));
       const statsNodes = [
         el("div", { className: "detail-stat" },
-          el("div", { className: "detail-stat-label", text: "Prompt Tokens (KV Cache Hit)" }),
-          el("div", { className: "detail-stat-val", text: `${branch.prompt_tokens.toLocaleString()} (${branch.cache_hit_pct.toFixed(0)}% cached)` })
+          el("div", { className: "detail-stat-label", text: "Prompt tokens" }),
+          el("div", { className: "detail-stat-val", text: (branch.prompt_tokens || 0).toLocaleString() })
         ),
         el("div", { className: "detail-stat" },
-          el("div", { className: "detail-stat-label", text: "Context Tokens (Sys / Mem / Hist / Turn)" }),
+          el("div", { className: "detail-stat-label", text: "Served from cache" }),
+          el("div", { className: "detail-stat-val", text: `${cachePct.toFixed(0)}%` }),
+          el("progress", { max: "100", value: String(cachePct), "aria-label": "Share of prompt tokens served from cache" })
+        ),
+        el("div", { className: "detail-stat" },
+          el("div", { className: "detail-stat-label", text: "Context: system / memory / history / turn" }),
           el("div", { className: "detail-stat-val", text: `${ft.l0} / ${ft.l1} / ${ft.l2} / ${ft.l3}` })
         ),
         el("div", { className: "detail-stat" },
-          el("div", { className: "detail-stat-label", text: "Workspace Isolation" }),
+          el("div", { className: "detail-stat-label", text: "Workspace" }),
           el("div", { className: "detail-stat-val", text: formatStrategyLabel(branch.workspace_strategy) }),
           branch.workspace_dir ? el("div", { className: "connector-meta", text: branch.workspace_dir }) : null
         ),
       ];
-      if (branch.contracts_total > 0) {
+      if (branches.length > 1) {
         statsNodes.push(
           el("div", { className: "detail-stat" },
-            el("div", { className: "detail-stat-label", text: "Verification Contracts" }),
-            el("div", { className: "detail-stat-val", text: `${branch.contracts_passed}/${branch.contracts_total} passed` })
+            el("div", { className: "detail-stat-label", text: "Branch" }),
+            el("div", { className: "detail-stat-val", text: branch.label || "main" })
           )
         );
       }
-      drawer.replaceChildren(el("div", { className: "details-grid" }, ...statsNodes));
+      drawer.replaceChildren(panelHead("Details"), el("div", { className: "insp-body" }, el("div", { className: "details-grid" }, ...statsNodes)));
     } else {
       drawer.classList.add("hidden");
     }
+
+    // When the inspector is folded away (the default on narrow screens), anything that needs a
+    // person still shows as a strip above the conversation, so it is never hidden behind a menu.
+    const notice = document.getElementById("inspNotice");
+    const noticeRows = [];
+    if (pendingForRun.length > 0) {
+      const firstApp = pendingForRun[0];
+      noticeRows.push(
+        el("div", { className: "insp-notice-row warn" },
+          el("span", { className: "status-dot warn" }),
+          el("span", { className: "insp-notice-text", text: `Needs your approval: ${firstApp.title}` }),
+          el("button", { className: "btn-secondary btn-sm", type: "button", text: "Review", onClick: () => openApprovalInspectModal(firstApp) }),
+          el("button", {
+            className: "btn-primary btn-sm",
+            type: "button",
+            text: "Approve",
+            title: "Approve and resume the task",
+            onClick: async () => {
+              try {
+                const res = await apiPost(`/api/inbox/${encodeURIComponent(firstApp.id)}/approve`, {});
+                await refreshAll();
+                showToast(res.resumed ? "Approved. Resuming the task." : "Approved");
+              } catch (e) { showErrorToast(e); }
+            },
+          })
+        )
+      );
+    }
+    if (changedCount > 0) {
+      noticeRows.push(
+        el("div", { className: "insp-notice-row" },
+          el("span", { className: "status-dot running-static" }),
+          el("span", { className: "insp-notice-text", text: `${changedCount} changed file${changedCount === 1 ? "" : "s"} not applied to your project yet` }),
+          el("button", { className: "btn-secondary btn-sm", type: "button", text: "Review changes", onClick: () => openBranchDiffModal(branch) })
+        )
+      );
+    }
+    notice.replaceChildren(...noticeRows);
+    notice.classList.toggle("hidden", noticeRows.length === 0);
+
+    document.getElementById("tasksWorkspace").classList.toggle("inspector-closed", !appState.detailsOpen);
+    detailsBtn.setAttribute("aria-pressed", appState.detailsOpen ? "true" : "false");
 
     // Preserve scroll curiosity before rebuilding feed
     const wasNearBottom = (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight) < 120;
@@ -1106,7 +1877,7 @@
       el("div", { className: "chat-msg chat-msg-user" },
         el("div", { className: "chat-msg-head" },
           el("span", { text: "You" }),
-          branches.length > 1 ? el("span", { text: `Version: ${branch?.label || "main"}` }) : null
+          branches.length > 1 ? el("span", { text: `Branch: ${branch?.label || "main"}` }) : null
         ),
         renderMarkdownEl(run.goal)
       )
@@ -1138,10 +1909,10 @@
               el("button", {
                 className: "task-row-btn",
                 type: "button",
-                title: `Branch from Step ${st.turn_index}`,
-                text: "⑂",
+                title: `Branch from step ${st.turn_index}`,
+                "aria-label": `Branch from step ${st.turn_index}`,
                 onClick: () => forkFromStep(branch.id, st.id, st.turn_index),
-              })
+              }, icon("branch"))
             ),
             noteText ? el("div", { className: "thinking-step-note", text: noteText }) : null
           );
@@ -1202,8 +1973,8 @@
 
         if (turnIterating) {
           const activeLabel = branch.active_tool
-            ? `Working · ${branch.active_tool}…`
-            : "Thinking…";
+            ? `Working: ${branch.active_tool}`
+            : "Thinking";
           const stats = [];
           if (turnSteps.length > 0) stats.push(`${turnSteps.length} step${turnSteps.length === 1 ? "" : "s"}`);
           if (totalTools > 0) stats.push(`${totalTools} tool${totalTools === 1 ? "" : "s"}`);
@@ -1219,7 +1990,7 @@
             ),
             turnSteps.length > 0
               ? renderCompactStepTrace(turnSteps, "")
-              : el("div", { className: "thinking-trace muted caption-text", text: "Preparing first step…" })
+              : el("div", { className: "thinking-trace muted caption-text", text: "Preparing the first step" })
           );
           if (appState.openAccordions.has(accKey)) det.open = true;
           det.addEventListener("toggle", () => {
@@ -1245,8 +2016,8 @@
 
         if (workSteps.length > 0 || extraReasoning) {
           const workParts = [];
-          if (totalMs > 0) workParts.push(`Thought for ${(totalMs / 1000).toFixed(1)}s`);
-          else workParts.push("Thought process");
+          if (totalMs > 0) workParts.push(`Worked for ${(totalMs / 1000).toFixed(1)}s`);
+          else workParts.push("Work log");
           if (workSteps.length > 0) workParts.push(`${workSteps.length} step${workSteps.length === 1 ? "" : "s"}`);
           if (totalTools > 0) workParts.push(`${totalTools} tool${totalTools === 1 ? "" : "s"}`);
 
@@ -1277,10 +2048,10 @@
                   el("button", {
                     className: "task-row-btn",
                     type: "button",
-                    title: `Branch from Step ${replyStep.turn_index}`,
-                    text: "⑂",
+                    title: `Branch from step ${replyStep.turn_index}`,
+                    "aria-label": `Branch from step ${replyStep.turn_index}`,
                     onClick: () => forkFromStep(branch.id, replyStep.id, replyStep.turn_index),
-                  })
+                  }, icon("branch"))
                 )
               ),
               primaryText ? renderMarkdownEl(primaryText) : null,
@@ -1288,7 +2059,7 @@
                 ? el("div", {
                     className: `verify-line verify-${replyStep.attestation.status}`,
                     title: "Computed by soma from the run's own record, not written by the model",
-                    text: `${replyStep.attestation.status} — ${replyStep.attestation.summary}`,
+                    text: `${statusLabel(replyStep.attestation.status)}: ${replyStep.attestation.summary}`,
                   })
                 : null
             )
@@ -1315,7 +2086,7 @@
       appState.selectedBranchId = res.branch_id;
       syncHash();
       await refreshAll();
-      showToast(turnIdx ? `Created branch from Step ${turnIdx}` : "Created new branch version");
+      showToast(turnIdx ? `Created a branch from step ${turnIdx}` : "Created a new branch");
     } catch (e) {
       showErrorToast(e);
     }
@@ -1331,10 +2102,10 @@
       const shownEnd = Math.min(end, totalLines);
       const hasPrev = start > 1;
       const hasNext = shownEnd < totalLines;
-      openModal(`Output Log (Lines ${start}–${shownEnd} of ${totalLines})`, [
+      openModal(`Output Log (Lines ${start} to ${shownEnd} of ${totalLines})`, [
         el("div", { className: "inline-row muted caption-text" },
           el("span", { text: `${pg.byte_size?.toLocaleString() || 0} bytes · source: ${pg.trust_tier || "workspace"}` }),
-          el("button", { className: "btn-secondary btn-sm", type: "button", text: "Copy Slice", onClick: () => copyToClipboard(pg.content || "", "Output") })
+          el("button", { className: "btn-secondary btn-sm", type: "button", text: "Copy slice", onClick: () => copyToClipboard(pg.content || "", "Output") })
         ),
         el("pre", { className: "code-block", text: pg.content || pg.preview || "" }),
         (hasPrev || hasNext)
@@ -1342,14 +2113,14 @@
               el("button", {
                 className: "btn-secondary btn-sm",
                 type: "button",
-                text: "← Previous 200 lines",
+                text: "Previous 200 lines",
                 disabled: !hasPrev,
                 onClick: () => openPageModal(pageID, Math.max(1, start - pageSize)),
               }),
               el("button", {
                 className: "btn-secondary btn-sm",
                 type: "button",
-                text: "Next 200 lines →",
+                text: "Next 200 lines",
                 disabled: !hasNext,
                 onClick: () => openPageModal(pageID, start + pageSize),
               })
@@ -1384,7 +2155,7 @@
       controlPill.textContent = appState.desktopTakeOver ? "You Have Control" : "View-Only (Agent Control)";
       controlPill.className = "pill " + (appState.desktopTakeOver ? "warn" : "");
       takeOverBtn.classList.remove("hidden");
-      takeOverBtn.textContent = appState.desktopTakeOver ? "Hand Back Control" : "Take Over";
+      takeOverBtn.textContent = appState.desktopTakeOver ? "Hand back control" : "Take over";
       takeOverBtn.className = appState.desktopTakeOver ? "btn-primary" : "btn-secondary";
       startBtn.classList.add("hidden");
       stopBtn.classList.remove("hidden");
@@ -1451,8 +2222,8 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "Installed MCP Servers" }),
-            el("div", { className: "section-sub", text: "Click Test Connection to verify a server can start and advertise its tools." })
+            el("h2", { className: "section-title", text: "Installed servers" }),
+            el("div", { className: "section-sub", text: "Test a server to confirm it starts and lists its tools." })
           ),
           el("span", { className: "section-sub", text: `${installed.length} configured` })
         )
@@ -1465,7 +2236,7 @@
               el("button", {
                 className: "btn-primary btn-sm",
                 type: "button",
-                text: "Browse Preset Catalog →",
+                text: "Browse the catalog",
                 onClick: () => {
                   appState.connTab = "presets";
                   syncViewDOM();
@@ -1490,7 +2261,7 @@
                   el("span", { className: "pill", text: m.transport }),
                   m.oauth_enabled ? el("span", { className: "pill " + (m.oauth_connected ? "ok" : "warn"), text: m.oauth_connected ? "OAuth Authorized" : "OAuth Sign-In Needed" }) : null,
                   (m.include_tools?.length || m.exclude_tools?.length) ? el("span", { className: "pill", text: "Filtered" }) : null,
-                  m.isolated_desktop ? el("span", { className: "pill ok", text: "Virtual Desktop" }) : null
+                  m.isolated_desktop ? el("span", { className: "pill", text: "Virtual desktop" }) : null
                 ),
                 el("div", { className: "connector-meta", text: endpointText })
               ),
@@ -1613,7 +2384,7 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "One-Click MCP Catalog" }),
+            el("h2", { className: "section-title", text: "Catalog" }),
             el("div", { className: "section-sub", text: "Pre-configured browser, developer, cloud, and productivity MCP connectors." })
           ),
           el("span", { className: "section-sub", text: `${presets.length} of ${allPresets.length} connectors` })
@@ -1646,9 +2417,9 @@
               p.installed
                 ? el("span", { className: "pill ok", text: "Installed" })
                 : el("button", {
-                    className: "btn-primary btn-sm",
+                    className: "btn-secondary btn-sm",
                     type: "button",
-                    text: "+ Install",
+                    text: "Install",
                     onClick: async () => {
                       if (p.required_env && p.required_env.length > 0) {
                         const inputs = {};
@@ -1665,7 +2436,7 @@
                             el("button", {
                               className: "btn-primary",
                               type: "button",
-                              text: "Install Connector",
+                              text: "Install connector",
                               onClick: async () => {
                                 try {
                                   const env = {};
@@ -1806,7 +2577,7 @@
         {
           key: "telegram",
           name: "Telegram",
-          desc: "Long-polling bot bridge — works locally with zero port forwarding.",
+          desc: "Long-polling bot bridge. Works locally with zero port forwarding.",
           isConfigured: (c) => !!(c.enabled || c.has_bot_token || c.alert_chat_id),
           summary: (c) => [c.has_bot_token ? `Token ${c.bot_token_masked || "saved"}` : "No token", c.alert_chat_id ? `Alert chat ${c.alert_chat_id}` : ""].filter(Boolean).join(" · "),
           buildForm: (c) => {
@@ -1819,9 +2590,9 @@
               nodes: [
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Telegram bridge in soma web" })),
                 el("div", { className: "form-grid" },
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot Token" }), token),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot token" }), token),
                   el("div", { className: "field" }, el("span", { className: "field-label", text: "Alert Chat ID (optional)" }), alertId),
-                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed Numeric User IDs (optional if using DM Pairing)" }), users)
+                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed numeric user IDs (optional if using DM pairing)" }), users)
                 ),
               ],
               collect: () => ({
@@ -1844,17 +2615,17 @@
           buildForm: (c) => {
             const enabled = el("input", { type: "checkbox", checked: c.enabled !== undefined && c.has_bot_token ? !!c.enabled : !!(c.enabled ?? true) });
             const token = el("input", { className: "field-input", type: "password", placeholder: c.has_bot_token ? `Saved (${c.bot_token_masked})` : "Discord Bot Token" });
-            const pubKey = el("input", { className: "field-input", type: "text", value: c.public_key_hex || "", placeholder: "Ed25519 Public Key (hex)" });
-            const chId = el("input", { className: "field-input", type: "text", value: c.channel_id || "", placeholder: "Alert Channel ID" });
+            const pubKey = el("input", { className: "field-input", type: "text", value: c.public_key_hex || "", placeholder: "Ed25519 public key (hex)" });
+            const chId = el("input", { className: "field-input", type: "text", value: c.channel_id || "", placeholder: "Alert channel ID" });
             const users = el("input", { className: "field-input", type: "text", value: (c.allowed_user_ids || []).join(", "), placeholder: "Comma-separated Discord user IDs" });
             return {
               nodes: [
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Discord bridge" })),
                 el("div", { className: "form-grid" },
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot Token" }), token),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Public Key (Ed25519 Hex)" }), pubKey),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Alert Channel ID" }), chId),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed User IDs" }), users)
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot token" }), token),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Public key (Ed25519 hex)" }), pubKey),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Alert channel ID" }), chId),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed user IDs" }), users)
                 ),
               ],
               collect: () => ({
@@ -1881,16 +2652,16 @@
             const enabled = el("input", { type: "checkbox", checked: firstSetup ? true : !!c.enabled });
             const token = el("input", { className: "field-input", type: "password", placeholder: c.has_bot_token ? `Saved (${c.bot_token_masked})` : "xoxb-..." });
             const secret = el("input", { className: "field-input", type: "password", placeholder: c.has_signing_secret ? "Saved (leave blank to keep)" : "Signing Secret" });
-            const users = el("input", { className: "field-input", type: "text", value: (c.allowed_user_ids || []).join(", "), placeholder: "U123, U456 (optional if using DM Pairing)" });
+            const users = el("input", { className: "field-input", type: "text", value: (c.allowed_user_ids || []).join(", "), placeholder: "U123, U456 (optional if using DM pairing)" });
             const channels = el("input", { className: "field-input", type: "text", value: (c.allowed_channel_ids || []).join(", "), placeholder: "C123, D456" });
             return {
               nodes: [
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Slack bridge" })),
                 el("div", { className: "form-grid" },
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot Token" }), token),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Signing Secret" }), secret),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed User IDs" }), users),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed Channel IDs" }), channels)
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot token" }), token),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Signing secret" }), secret),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed user IDs" }), users),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed channel IDs" }), channels)
                 ),
               ],
               collect: () => ({
@@ -1906,7 +2677,7 @@
         {
           key: "matrix",
           name: "Matrix",
-          desc: "Homeserver /sync listener — works locally with zero port forwarding.",
+          desc: "Homeserver /sync listener. Works locally with zero port forwarding.",
           isConfigured: (c) => !!(c.enabled || c.has_access_token || c.homeserver_url),
           summary: (c) => [c.homeserver_url, c.user_id].filter(Boolean).join(" · ") || "Access token saved",
           buildForm: (c) => {
@@ -1921,9 +2692,9 @@
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Matrix bridge" })),
                 el("div", { className: "form-grid" },
                   el("div", { className: "field" }, el("span", { className: "field-label", text: "Homeserver URL" }), hs),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Access Token" }), tok),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot User ID" }), uid),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed Senders" }), senders)
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Access token" }), tok),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot user ID" }), uid),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed senders" }), senders)
                 ),
               ],
               collect: () => ({
@@ -1949,16 +2720,16 @@
             const enabled = el("input", { type: "checkbox", checked: firstSetup ? true : !!c.enabled });
             const srv = el("input", { className: "field-input", type: "text", value: c.server_url || "", placeholder: "https://mattermost.example.com" });
             const tok = el("input", { className: "field-input", type: "password", placeholder: c.has_bot_token ? "Saved (leave blank to keep)" : "Bot Token" });
-            const hook = el("input", { className: "field-input", type: "text", value: c.webhook_url || "", placeholder: "Incoming Webhook URL (optional)" });
+            const hook = el("input", { className: "field-input", type: "text", value: c.webhook_url || "", placeholder: "Incoming webhook URL (optional)" });
             const users = el("input", { className: "field-input", type: "text", value: (c.allowed_user_ids || []).join(", "), placeholder: "Allowed user IDs" });
             return {
               nodes: [
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Mattermost bridge" })),
                 el("div", { className: "form-grid" },
                   el("div", { className: "field" }, el("span", { className: "field-label", text: "Server URL" }), srv),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot Token" }), tok),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Bot token" }), tok),
                   el("div", { className: "field" }, el("span", { className: "field-label", text: "Webhook URL" }), hook),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed User IDs" }), users)
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "Allowed user IDs" }), users)
                 ),
               ],
               collect: () => ({
@@ -1980,14 +2751,14 @@
           buildForm: (c) => {
             const firstSetup = !(c.enabled || c.webhook_url);
             const enabled = el("input", { type: "checkbox", checked: firstSetup ? true : !!c.enabled });
-            const hook = el("input", { className: "field-input", type: "text", value: c.webhook_url || "", placeholder: "Teams Incoming Webhook URL" });
+            const hook = el("input", { className: "field-input", type: "text", value: c.webhook_url || "", placeholder: "Teams incoming webhook URL" });
             const users = el("input", { className: "field-input", type: "text", value: (c.allowed_user_ids || []).join(", "), placeholder: "Allowed user IDs" });
             return {
               nodes: [
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Teams notifications" })),
                 el("div", { className: "form-grid" },
-                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Incoming Webhook URL" }), hook),
-                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed User IDs" }), users)
+                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Incoming webhook URL" }), hook),
+                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed user IDs" }), users)
                 ),
               ],
               collect: () => ({ enabled: enabled.checked, webhook_url: hook.value.trim(), allowed_user_ids: splitCSV(users.value) }),
@@ -2004,14 +2775,14 @@
           buildForm: (c) => {
             const firstSetup = !(c.enabled || c.webhook_url);
             const enabled = el("input", { type: "checkbox", checked: firstSetup ? true : !!c.enabled });
-            const hook = el("input", { className: "field-input", type: "text", value: c.webhook_url || "", placeholder: "Google Chat Space Webhook URL" });
+            const hook = el("input", { className: "field-input", type: "text", value: c.webhook_url || "", placeholder: "Google Chat space webhook URL" });
             const users = el("input", { className: "field-input", type: "text", value: (c.allowed_user_ids || []).join(", "), placeholder: "users/123..." });
             return {
               nodes: [
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Google Chat" })),
                 el("div", { className: "form-grid" },
-                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Space Webhook URL" }), hook),
-                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed User IDs" }), users)
+                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Space webhook URL" }), hook),
+                  el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed user IDs" }), users)
                 ),
               ],
               collect: () => ({ enabled: enabled.checked, webhook_url: hook.value.trim(), allowed_user_ids: splitCSV(users.value) }),
@@ -2030,15 +2801,15 @@
             const host = el("input", { className: "field-input", type: "text", value: c.smtp_host || "", placeholder: "smtp.example.com" });
             const port = el("input", { className: "field-input", type: "number", value: c.smtp_port || 587, placeholder: "587" });
             const from = el("input", { className: "field-input", type: "text", value: c.from || "", placeholder: "soma@example.com" });
-            const user = el("input", { className: "field-input", type: "text", value: c.username || "", placeholder: "SMTP Username" });
+            const user = el("input", { className: "field-input", type: "text", value: c.username || "", placeholder: "SMTP username" });
             const pass = el("input", { className: "field-input", type: "password", placeholder: c.has_password ? "Saved (leave blank to keep)" : "SMTP Password" });
             return {
               nodes: [
                 el("label", { className: "checkbox-row" }, enabled, el("span", { text: "Enable Email notifications" })),
                 el("div", { className: "form-grid" },
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "SMTP Host" }), host),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "SMTP Port" }), port),
-                  el("div", { className: "field" }, el("span", { className: "field-label", text: "From Address" }), from),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "SMTP host" }), host),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "SMTP port" }), port),
+                  el("div", { className: "field" }, el("span", { className: "field-label", text: "From address" }), from),
                   el("div", { className: "field" }, el("span", { className: "field-label", text: "Username" }), user),
                   el("div", { className: "field full" }, el("span", { className: "field-label", text: "Password" }), pass)
                 ),
@@ -2074,10 +2845,10 @@
                 nodes: [
                   el("label", { className: "checkbox-row" }, enabled, el("span", { text: `Enable ${label}` })),
                   el("div", { className: "form-grid" },
-                    el("div", { className: "field full" }, el("span", { className: "field-label", text: "Sidecar Outbound URL" }), url),
-                    el("div", { className: "field" }, el("span", { className: "field-label", text: "Bearer Token" }), bearer),
-                    el("div", { className: "field" }, el("span", { className: "field-label", text: "HMAC Secret" }), hmac),
-                    el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed Senders" }), senders)
+                    el("div", { className: "field full" }, el("span", { className: "field-label", text: "Sidecar outbound URL" }), url),
+                    el("div", { className: "field" }, el("span", { className: "field-label", text: "Bearer token" }), bearer),
+                    el("div", { className: "field" }, el("span", { className: "field-label", text: "HMAC secret" }), hmac),
+                    el("div", { className: "field full" }, el("span", { className: "field-label", text: "Allowed senders" }), senders)
                   ),
                 ],
                 collect: () => ({
@@ -2132,7 +2903,7 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "Configured Channel Bridges" }),
+            el("h2", { className: "section-title", text: "Configured bridges" }),
             el("div", { className: "section-sub", text: "Enabled bridges are supervised directly inside soma web (and shared with `soma bridge start`)." })
           ),
           el("span", { className: "section-sub", text: `${configuredChannels.filter((ch) => (br[ch.key] || {}).enabled).length} active` })
@@ -2204,7 +2975,7 @@
       feed.appendChild(
         el("div", { className: "section-header card-spaced" },
           el("div", null,
-            el("h2", { className: "section-title", text: "DM Pairing & Sender Access" }),
+            el("h2", { className: "section-title", text: "Pairing and sender access" }),
             el("div", { className: "section-sub", text: "How pairing works: 1. Enable a bridge · 2. Send a DM to your bot to receive a one-time code · 3. Approve the code below." })
           )
         )
@@ -2214,7 +2985,7 @@
       const pairCodeIn = el("input", { className: "field-input", type: "text", placeholder: "Enter pairing code from bot DM (e.g. ABCD-1234)" });
       const pairingCard = el("div", { className: "card" },
         el("div", { className: "connector-title-row" },
-          el("span", { className: "connector-name", text: "Paired Senders" }),
+          el("span", { className: "connector-name", text: "Paired senders" }),
           el("span", { className: "pill " + ((pairing.pending || []).length ? "warn" : ""), text: `${(pairing.pending || []).length} pending` }),
           el("span", { className: "pill ok", text: `${(pairing.approved || []).length} approved` })
         ),
@@ -2224,7 +2995,7 @@
             el("button", {
               className: "btn-primary btn-sm",
               type: "button",
-              text: "Approve Code",
+              text: "Approve code",
               onClick: async () => {
                 if (!pairCodeIn.value.trim()) return;
                 try {
@@ -2267,7 +3038,7 @@
               type: "button",
               text: "Revoke",
               onClick: () => confirmModal(
-                "Revoke Paired Sender",
+                "Revoke paired sender",
                 `Revoke chat access for ${a.sender_id} on ${a.channel}?`,
                 "Revoke Access",
                 async () => {
@@ -2285,7 +3056,7 @@
       if (availableChannels.length > 0) {
         feed.appendChild(
           el("div", { className: "section-header card-spaced" },
-            el("h2", { className: "section-title", text: "Available Channel Bridges" }),
+            el("h2", { className: "section-title", text: "Available bridges" }),
             el("span", { className: "section-sub", text: `${availableChannels.length} available` })
           )
         );
@@ -2303,7 +3074,7 @@
                 el("button", {
                   className: "btn-primary btn-sm",
                   type: "button",
-                  text: "+ Connect",
+                  text: "Connect",
                   onClick: () => openBridgeConfigModal(ch),
                 })
               )
@@ -2337,18 +3108,18 @@
     const pathIn = el("input", { className: "field-input", type: "text", placeholder: "Optional file path override (leave blank for default)" });
     const contentIn = el("textarea", { className: "field-textarea mono-box", rows: 6, placeholder: "Or paste mcpServers JSON / TOML / YAML directly…" });
 
-    openModal("Import MCP Configuration", [
+    openModal("Import server configuration", [
       el("div", { className: "form-grid" },
-        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Source Agent" }), srcSel),
-        el("div", { className: "field full" }, el("span", { className: "field-label", text: "File Path (optional)" }), pathIn),
-        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Paste Config Content (optional)" }), contentIn)
+        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Source agent" }), srcSel),
+        el("div", { className: "field full" }, el("span", { className: "field-label", text: "File path (optional)" }), pathIn),
+        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Paste config content (optional)" }), contentIn)
       ),
       el("div", { className: "connector-actions" },
         el("button", { className: "btn-secondary", type: "button", text: "Cancel", onClick: () => closeModal(false) }),
         el("button", {
           className: "btn-primary",
           type: "button",
-          text: "Import Servers",
+          text: "Import servers",
           onClick: async () => {
             try {
               const res = await apiPost("/api/connectors/mcp/import", {
@@ -2374,7 +3145,7 @@
     const isEdit = !!(existing && existing.name);
     const nameIn = el("input", { className: "field-input", type: "text", value: isEdit ? existing.name : "", disabled: isEdit, placeholder: "e.g. github-mcp" });
     const transSel = el("select", { className: "select-input" },
-      el("option", { value: "stdio", text: "Local Command (stdio)" }),
+      el("option", { value: "stdio", text: "Local command (stdio)" }),
       el("option", { value: "streamable_http", text: "Remote MCP (Streamable HTTP)" }),
       el("option", { value: "sse", text: "Remote SSE (Legacy)" }),
       el("option", { value: "http", text: "Stateless HTTP JSON-RPC" })
@@ -2401,9 +3172,9 @@
               el("button", {
                 type: "button",
                 title: `Remove ${k}`,
-                text: "×",
+                "aria-label": `Remove ${k}`,
                 onClick: () => { removedSet.add(k); modalDirty = true; render(); },
-              })
+              }, icon("close"))
             )
           );
         }
@@ -2425,14 +3196,14 @@
 
     const cmdField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Command" }), cmdIn);
     const argsField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Arguments (quote paths with spaces)" }), argsIn);
-    const envField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "Environment Variables (KEY=VAL)" }), envChips, envIn);
-    const isoField = el("div", { className: "field full" }, el("label", { className: "checkbox-row" }, isoChk, el("span", { text: "Run inside Virtual Desktop container" })));
+    const envField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "Environment variables (KEY=VAL)" }), envChips, envIn);
+    const isoField = el("div", { className: "field full" }, el("label", { className: "checkbox-row" }, isoChk, el("span", { text: "Run inside virtual desktop container" })));
 
-    const urlField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "Remote Endpoint URL" }), urlIn);
-    const tokenField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Bearer Token (optional)" }), tokenIn);
+    const urlField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "Remote endpoint URL" }), urlIn);
+    const tokenField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Bearer token (optional)" }), tokenIn);
     const oauthToggleField = el("div", { className: "field" }, el("label", { className: "checkbox-row" }, oauthChk, el("span", { text: "Use OAuth 2.1 PKCE" })));
-    const cidField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "OAuth Client ID (optional)" }), cidIn);
-    const hdrField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "Custom HTTP Headers (KEY=VAL)" }), hdrChips, hdrIn);
+    const cidField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "OAuth client ID (optional)" }), cidIn);
+    const hdrField = el("div", { className: "field full" }, el("span", { className: "field-label", text: "Custom HTTP headers (KEY=VAL)" }), hdrChips, hdrIn);
 
     const syncTransportFields = () => {
       const isStdio = transSel.value === "stdio";
@@ -2453,8 +3224,8 @@
 
     openModal(isEdit ? `Edit MCP Connector: ${existing.name}` : "Add Custom MCP Connector", [
       el("div", { className: "form-grid" },
-        el("div", { className: "field" }, el("span", { className: "field-label", text: "Connector Name" }), nameIn),
-        el("div", { className: "field" }, el("span", { className: "field-label", text: "Transport Type" }), transSel),
+        el("div", { className: "field" }, el("span", { className: "field-label", text: "Connector name" }), nameIn),
+        el("div", { className: "field" }, el("span", { className: "field-label", text: "Transport type" }), transSel),
         cmdField,
         argsField,
         envField,
@@ -2464,15 +3235,15 @@
         oauthToggleField,
         cidField,
         hdrField,
-        el("div", { className: "field" }, el("span", { className: "field-label", text: "Include Tools (optional)" }), incIn),
-        el("div", { className: "field" }, el("span", { className: "field-label", text: "Exclude Tools (optional)" }), excIn)
+        el("div", { className: "field" }, el("span", { className: "field-label", text: "Include tools (optional)" }), incIn),
+        el("div", { className: "field" }, el("span", { className: "field-label", text: "Exclude tools (optional)" }), excIn)
       ),
       el("div", { className: "connector-actions" },
         el("button", { className: "btn-secondary", type: "button", text: "Cancel", onClick: () => closeModal(false) }),
         el("button", {
           className: "btn-primary",
           type: "button",
-          text: "Save Connector",
+          text: "Save connector",
           onClick: async () => {
             const nm = nameIn.value.trim();
             if (!nm) { showModalError("Connector name is required"); return; }
@@ -2546,7 +3317,7 @@
             el("option", { value: pp.id, text: `${pp.name} (${pp.category})`, selected: initProv === pp.id })
           ),
           el("option", { value: "openai_compat", text: "Custom OpenAI-Compatible API", selected: initProv === "openai_compat" }),
-          el("option", { value: "mock", text: "Local Mock Simulator (Offline Testing)", selected: initProv === "mock" })
+          el("option", { value: "mock", text: "Local mock simulator (offline testing)", selected: initProv === "mock" })
         );
 
         let idTouched = isEdit;
@@ -2575,7 +3346,7 @@
         const apiKeyIn = el("input", {
           className: "field-input",
           type: "password",
-          placeholder: existing?.has_api_key ? `Saved (${existing.api_key_masked}) — leave blank to keep` : "Paste API Key",
+          placeholder: existing?.has_api_key ? `Saved (${existing.api_key_masked}). Leave blank to keep` : "Paste API Key",
         });
 
         const modelSel = el("select", { className: "select-input" });
@@ -2591,7 +3362,7 @@
           const cur = modelIn.value.trim();
           const list = Array.from(new Set([...(models || []), cur].filter(Boolean)));
           modelSel.replaceChildren(
-            el("option", { value: "", text: list.length ? "— Quick-pick from provider list —" : "— Type custom Model ID below —" }),
+            el("option", { value: "", text: list.length ? "Pick from the provider's list" : "Type a custom model ID below" }),
             ...list.map((m) => el("option", { value: m, text: m, selected: m === cur }))
           );
           if (!cur && models && models.length > 0) {
@@ -2644,22 +3415,22 @@
           el("option", { value: "default", text: "Default (Primary model)", selected: (existing?.role || (accs.length === 0 ? "default" : "worker")) === "default" }),
           el("option", { value: "worker", text: "Worker (Used when Worker depth is selected)", selected: existing?.role === "worker" }),
           el("option", { value: "frontier", text: "Frontier (Used when Frontier depth is selected)", selected: existing?.role === "frontier" }),
-          el("option", { value: "gui", text: "GUI / Vision (Used for Virtual Desktop tasks)", selected: existing?.role === "gui" }),
-          el("option", { value: "fallback", text: "Fallback Only (Backup when primary hits rate limits)", selected: existing?.role === "fallback" })
+          el("option", { value: "gui", text: "GUI / vision (used for virtual desktop tasks)", selected: existing?.role === "gui" }),
+          el("option", { value: "fallback", text: "Fallback only (backup when primary hits rate limits)", selected: existing?.role === "fallback" })
         );
 
         const initBill = existing?.billing_mode || initPreset?.suggested_billing_mode || (initProv === "mock" ? "local" : "metered");
         const billSel = el("select", { className: "select-input" },
-          el("option", { value: "local", text: "Local / Free (no spend cap)", selected: initBill === "local" }),
-          el("option", { value: "subscription", text: "Subscription / Fixed Plan (no spend cap)", selected: initBill === "subscription" }),
+          el("option", { value: "local", text: "Local / free (no spend cap)", selected: initBill === "local" }),
+          el("option", { value: "subscription", text: "Subscription / fixed plan (no spend cap)", selected: initBill === "subscription" }),
           el("option", { value: "metered", text: "Metered API (optional daily USD cap)", selected: initBill === "metered" })
         );
         const concIn = el("input", { className: "field-input", type: "number", value: existing?.max_concurrent || 2, min: 1 });
         const budIn = el("input", { className: "field-input", type: "number", value: existing ? existing.daily_budget_usd : 10, step: "0.5", min: 0 });
 
-        const apiBaseField = el("div", { className: "field" }, el("span", { className: "field-label", text: "API Base URL" }), apiBaseIn);
-        const apiKeyField = el("div", { className: "field" }, el("span", { className: "field-label", text: "API Key / Token" }), apiKeyIn);
-        const budField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Daily Spend Cap (USD, 0 = unlimited)" }), budIn);
+        const apiBaseField = el("div", { className: "field" }, el("span", { className: "field-label", text: "API base URL" }), apiBaseIn);
+        const apiKeyField = el("div", { className: "field" }, el("span", { className: "field-label", text: "API key / token" }), apiKeyIn);
+        const budField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Daily spend cap (USD, 0 = unlimited)" }), budIn);
 
         const oauthBtn = el("button", {
           className: "btn-secondary",
@@ -2723,17 +3494,17 @@
             apiBaseField,
             apiKeyField,
             el("div", { className: "field full" },
-              el("span", { className: "field-label", text: "Model Selection" }),
+              el("span", { className: "field-label", text: "Model selection" }),
               el("div", { className: "inline-row" },
                 modelSel,
-                el("button", { className: "btn-secondary btn-sm", type: "button", text: "Refresh List", onClick: refreshModels })
+                el("button", { className: "btn-secondary btn-sm", type: "button", text: "Refresh list", onClick: refreshModels })
               ),
               modelIn,
               modelStatus
             ),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Assigned Role" }), roleSel),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Billing Type" }), billSel),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Max Parallel Tasks" }), concIn),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Assigned role" }), roleSel),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Billing type" }), billSel),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Max parallel tasks" }), concIn),
             budField
           ),
           el("div", { className: "connector-actions" },
@@ -2771,15 +3542,15 @@
       feed.appendChild(
         el("div", { className: "section-header" },
           el("div", null,
-            el("h2", { className: "section-title", text: "Models & Providers" }),
+            el("h2", { className: "section-title", text: "Models and providers" }),
             el("div", { className: "section-sub", text: "Assign models to roles (Default, Worker, Frontier, GUI, Fallback). Settings persist automatically across restarts." })
           ),
-          el("button", { className: "btn-primary", type: "button", text: "+ Add Model", onClick: () => openModelModal(null) })
+          el("button", { className: "btn-primary", type: "button", text: "Add model", onClick: () => openModelModal(null) })
         )
       );
 
       if (accs.length === 0) {
-        feed.appendChild(el("div", { className: "card muted", text: "No models configured yet. Click + Add Model to connect OpenRouter, Anthropic, OpenAI, Ollama, or the offline Mock simulator." }));
+        feed.appendChild(el("div", { className: "card muted", text: "No models configured yet. Add a model to connect OpenRouter, Anthropic, OpenAI, Ollama, or the offline Mock simulator." }));
       } else {
         const grid = el("div", { className: "card-grid-2" });
         for (const a of accs) {
@@ -2792,10 +3563,10 @@
                 el("div", { className: "connector-title-row" },
                   el("span", { className: "status-dot " + (a.is_default ? "ok" : "") }),
                   el("span", { className: "connector-name", text: a.id }),
-                  a.is_default ? el("span", { className: "pill ok", text: "Default" }) : null,
+                  a.is_default ? el("span", { className: "pill", text: "Default" }) : null,
                   a.role && a.role !== "default" ? el("span", { className: "pill", text: `Role: ${a.role}` }) : null,
                   el("span", { className: "pill", text: a.provider }),
-                  a.has_api_key ? el("span", { className: "pill ok", text: "Key Saved" }) : null,
+                  a.has_api_key ? el("span", { className: "pill", text: "Key saved" }) : null,
                   a.cooldown_sec > 0 ? el("span", { className: "pill warn", text: `Rate-limit cooldown ${a.cooldown_sec}s` }) : null
                 ),
                 el("div", { className: "connector-meta", text: `Model: ${a.model_id || "(unset)"}${a.api_base ? " · " + a.api_base : ""}` }),
@@ -2806,7 +3577,7 @@
                   ? el("button", {
                       className: "btn-primary btn-sm",
                       type: "button",
-                      text: "Set Default",
+                      text: "Set default",
                       onClick: async () => {
                         try {
                           appState.harness = await apiPost(`/api/harness/accounts/${encodeURIComponent(a.id)}/activate`, {});
@@ -2856,20 +3627,20 @@
       const maxTurns = el("input", { className: "field-input", type: "number", value: p.max_turns || 15, min: 1, max: 200 });
       const curStrat = p.workspace_strategy || "worktree";
       const wsStrat = el("select", { className: "select-input" },
-        el("option", { value: "worktree", text: "Isolated Git Worktree (Recommended — review diff before applying)", selected: curStrat === "worktree" || curStrat === "git_worktree" }),
-        el("option", { value: "copy", text: "Isolated Copy Snapshot (for non-Git folders)", selected: curStrat === "copy" || curStrat === "copy_snapshot" }),
-        el("option", { value: "direct", text: "Direct Project Folder (edit files in place immediately)", selected: curStrat === "direct" })
+        el("option", { value: "worktree", text: "Isolated Git worktree (recommended: review the diff before applying)", selected: curStrat === "worktree" || curStrat === "git_worktree" }),
+        el("option", { value: "copy", text: "Isolated copy snapshot (for non-Git folders)", selected: curStrat === "copy" || curStrat === "copy_snapshot" }),
+        el("option", { value: "direct", text: "Direct project folder (edit files in place immediately)", selected: curStrat === "direct" })
       );
       const curSbx = (p.sandbox_mode === "bwrap" || p.sandbox_mode === "seatbelt") ? p.sandbox_mode : "auto";
       const sbxMode = el("select", { className: "select-input" },
-        el("option", { value: "auto", text: "Auto-detect Host Sandbox (Recommended)", selected: curSbx === "auto" }),
+        el("option", { value: "auto", text: "Auto-detect host sandbox (recommended)", selected: curSbx === "auto" }),
         el("option", { value: "bwrap", text: "Bubblewrap (Linux bwrap)", selected: curSbx === "bwrap" }),
         el("option", { value: "seatbelt", text: "Seatbelt (macOS sandbox-exec)", selected: curSbx === "seatbelt" })
       );
       const curAuto = p.autonomy_mode === "autonomous" ? "autonomous" : "standard";
       const autonomySel = el("select", { className: "select-input" },
-        el("option", { value: "standard", text: "Standard — Ask before external actions after web reads", selected: curAuto === "standard" }),
-        el("option", { value: "autonomous", text: "High Autonomy — Auto-approve external/MCP actions (ask only on irreversible ops)", selected: curAuto === "autonomous" })
+        el("option", { value: "standard", text: "Standard: ask before external actions after web reads", selected: curAuto === "standard" }),
+        el("option", { value: "autonomous", text: "High Autonomy: Auto-approve external/MCP actions (ask only on irreversible ops)", selected: curAuto === "autonomous" })
       );
       const netChk = el("input", { type: "checkbox", checked: Boolean(p.allow_sandbox_network) });
 
@@ -2895,27 +3666,27 @@
       feed.appendChild(
         el("div", { className: "card" },
           el("div", { className: "connector-title-row" },
-            el("span", { className: "connector-name", text: "Autonomy, Access & OS Sandbox" }),
+            el("span", { className: "connector-name", text: "Autonomy, access and OS sandbox" }),
             el("span", {
               className: "pill " + (st?.sandbox_ready ? "ok" : "warn"),
               text: st?.sandbox_ready ? `Host Sandbox Ready (${st.sandbox_name})` : "Host Sandbox Unavailable (shell commands blocked)",
             }),
-            p.allow_sandbox_network ? el("span", { className: "pill warn", text: "Internet Access ON" }) : el("span", { className: "pill", text: "Offline Sandbox" }),
-            curAuto === "autonomous" ? el("span", { className: "pill warn", text: "High Autonomy" }) : null
+            p.allow_sandbox_network ? el("span", { className: "pill warn", text: "Internet access on" }) : el("span", { className: "pill", text: "Offline sandbox" }),
+            curAuto === "autonomous" ? el("span", { className: "pill warn", text: "High autonomy" }) : null
           ),
           el("p", { className: "connector-desc", text: "Configure how much autonomy and network/filesystem access soma has while keeping shell commands fail-closed inside the OS sandbox (with host secrets scrubbed)." }),
           el("div", { className: "form-grid" },
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Autonomy Level" }), autonomySel),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Workspace File Mode" }), wsStrat),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "OS Sandbox Backend" }), sbxMode),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Default Max Steps per Task" }), maxTurns)
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Autonomy level" }), autonomySel),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Workspace file mode" }), wsStrat),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "OS sandbox backend" }), sbxMode),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Default max steps per task" }), maxTurns)
           ),
           el("label", { className: "inline-check-row" },
             netChk,
             el("span", { text: "Allow outbound internet access inside sandboxed commands (enables curl, pip, npm, git fetch while keeping workspace & secret isolation)" })
           ),
           el("div", { className: "connector-actions" },
-            el("button", { className: "btn-primary", type: "button", text: "Save Access & Sandbox Settings", onClick: saveSandboxSettings })
+            el("button", { className: "btn-primary", type: "button", text: "Save access and sandbox settings", onClick: saveSandboxSettings })
           )
         )
       );
@@ -2923,16 +3694,16 @@
       feed.appendChild(
         el("div", { className: "card card-spaced" },
           el("div", { className: "connector-title-row" },
-            el("span", { className: "connector-name", text: "Memory & Output Vector Embeddings" }),
-            p.embed_url || p.embed_model ? el("span", { className: "pill ok", text: "Configured" }) : el("span", { className: "pill", text: "BM25 Keyword Default" })
+            el("span", { className: "connector-name", text: "Memory and output vector embeddings" }),
+            p.embed_url || p.embed_model ? el("span", { className: "pill ok", text: "Configured" }) : el("span", { className: "pill", text: "BM25 keyword default" })
           ),
           el("p", { className: "connector-desc", text: "Optional local (Ollama) or OpenAI-compatible embedding endpoint for hybrid BM25 + semantic vector retrieval across Memory and spilled logs." }),
           el("div", { className: "form-grid" },
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Embedder API Base URL" }), embedUrl),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Embedding Model ID" }), embedModel)
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Embedder API base URL" }), embedUrl),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Embedding model ID" }), embedModel)
           ),
           el("div", { className: "connector-actions" },
-            el("button", { className: "btn-primary", type: "button", text: "Save Embedding Settings", onClick: saveSandboxSettings })
+            el("button", { className: "btn-primary", type: "button", text: "Save embedding settings", onClick: saveSandboxSettings })
           )
         )
       );
@@ -2944,11 +3715,11 @@
       );
       const tunToken = el("input", { className: "field-input", type: "password", placeholder: tun.has_tunnel_token ? "Saved (leave blank to keep)" : "Cloudflare Zero Trust Tunnel Token" });
       const tunHost = el("input", { className: "field-input", type: "text", value: tun.hostname || "", placeholder: "soma.yourdomain.com" });
-      const tunAuth = el("input", { className: "field-input", type: "password", placeholder: tun.has_auth_token ? `Saved (${tun.auth_token_masked}) — leave blank to keep` : "Set custom password or click Generate Token" });
+      const tunAuth = el("input", { className: "field-input", type: "password", placeholder: tun.has_auth_token ? `Saved (${tun.auth_token_masked}). Leave blank to keep` : "Set custom password or click Generate Token" });
       const tunAutoStart = el("input", { type: "checkbox", checked: Boolean(tun.auto_start) });
 
-      const tunTokenField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Cloudflare Tunnel Token" }), tunToken);
-      const tunHostField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Custom Hostname" }), tunHost);
+      const tunTokenField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Cloudflare Tunnel token" }), tunToken);
+      const tunHostField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Custom hostname" }), tunHost);
       const syncTunnelFields = () => {
         const isNamed = tunMode.value === "token";
         tunTokenField.classList.toggle("hidden", !isNamed);
@@ -2959,12 +3730,12 @@
 
       const showGeneratedToken = (tok) => {
         if (!tok) return;
-        openModal("Dashboard Access Token Generated", [
-          el("p", { className: "connector-desc", text: "Save this token now — you will need it to sign in from remote devices. Your current browser session is already signed in." }),
+        openModal("Access token created", [
+          el("p", { className: "connector-desc", text: "Save this token now. You will need it to sign in from remote devices. Your current browser session is already signed in." }),
           el("pre", { className: "code-block", text: tok }),
           el("div", { className: "connector-actions" },
             el("button", { className: "btn-secondary", type: "button", text: "Close", onClick: () => closeModal(true) }),
-            el("button", { className: "btn-primary", type: "button", text: "Copy Token", onClick: () => copyToClipboard(tok, "Access token") })
+            el("button", { className: "btn-primary", type: "button", text: "Copy token", onClick: () => copyToClipboard(tok, "Access token") })
           ),
         ], { protectAuthOverride: true, skipDirtyTracking: true });
       };
@@ -2972,13 +3743,19 @@
       feed.appendChild(
         el("div", { className: "card" },
           el("div", { className: "connector-title-row" },
-            el("span", { className: "connector-name", text: "Remote Access (Cloudflare Tunnel)" }),
+            el("span", { className: "connector-name", text: "Remote access (Cloudflare Tunnel)" }),
             el("span", { className: "pill " + (tun.installed ? "ok" : "warn"), text: tun.installed ? "cloudflared installed" : "cloudflared missing" }),
-            el("span", { className: "pill " + (tun.running ? "ok" : ""), text: tun.running ? "Tunnel Running" : "Stopped" }),
-            tun.has_auth_token ? el("span", { className: "pill ok", text: "Password Protected" }) : el("span", { className: "pill warn", text: "Password Generated on Start" })
+            el("span", { className: "pill " + (tun.running ? "ok" : ""), text: tun.running ? "Tunnel running" : "Stopped" }),
+            tun.has_auth_token ? el("span", { className: "pill ok", text: "Password protected" }) : el("span", { className: "pill warn", text: "Password generated on start" })
           ),
           !tun.installed
-            ? el("div", { className: "info-banner", text: "Install `cloudflared` on this host to expose the dashboard securely (e.g. `brew install cloudflare/cloudflare/cloudflared` or download from developers.cloudflare.com)." })
+            ? el("div", { className: "info-banner" },
+                el("strong", { text: "cloudflared is not installed on this machine. " }),
+                el("span", { text: "Install it to reach soma from other devices, then reload this page:" }),
+                el("dl", { className: "install-list" },
+                  ...CLOUDFLARED_INSTALL.map(([os, cmd]) => el("div", null, el("dt", { text: os }), el("dd", { className: "mono-box", text: cmd })))
+                )
+              )
             : null,
           el("p", { className: "connector-desc", text: "Access soma from your phone or laptop over HTTPS. An access token is always enforced before opening any external tunnel." }),
           tun.public_url
@@ -2990,8 +3767,8 @@
             : null,
           tun.last_error ? el("div", { className: "modal-error", text: `Tunnel error: ${tun.last_error}` }) : null,
           el("div", { className: "form-grid" },
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Tunnel Mode" }), tunMode),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Dashboard Access Token" }), tunAuth),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Tunnel mode" }), tunMode),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Dashboard access token" }), tunAuth),
             tunTokenField,
             tunHostField,
             el("div", { className: "field full" }, el("label", { className: "checkbox-row" }, tunAutoStart, el("span", { text: "Auto-start tunnel when soma web boots (pair with `soma web install-service`)" })))
@@ -3000,7 +3777,7 @@
             el("button", {
               className: "btn-secondary",
               type: "button",
-              text: "Generate New Token",
+              text: "Generate new token",
               onClick: async () => {
                 try {
                   const res = await apiPost("/api/tunnel/config", {
@@ -3019,7 +3796,7 @@
             el("button", {
               className: "btn-secondary",
               type: "button",
-              text: "Save Config",
+              text: "Save config",
               onClick: async () => {
                 try {
                   const res = await apiPost("/api/tunnel/config", {
@@ -3040,7 +3817,7 @@
               ? el("button", {
                   className: "btn-danger",
                   type: "button",
-                  text: "Stop Tunnel",
+                  text: "Stop tunnel",
                   onClick: async () => {
                     try {
                       appState.harness = await apiPost("/api/tunnel/stop", {});
@@ -3053,7 +3830,7 @@
               : el("button", {
                   className: "btn-primary",
                   type: "button",
-                  text: "Start Tunnel",
+                  text: "Start tunnel",
                   onClick: async (ev) => {
                     const btn = ev.currentTarget;
                     btn.disabled = true;
@@ -3068,7 +3845,7 @@
                       showErrorToast(e);
                     } finally {
                       btn.disabled = false;
-                      btn.textContent = "Start Tunnel";
+                      btn.textContent = "Start tunnel";
                     }
                   },
                 })
@@ -3114,15 +3891,15 @@
           placeholder: "e.g. morning-health-check",
         });
         const typeSel = el("select", { className: "select-input" },
-          el("option", { value: "cron", text: "Schedule (Interval or 5-field Cron)", selected: curType === "cron" }),
-          el("option", { value: "fsnotify", text: "File Watcher (on file edits)", selected: curType === "fsnotify" }),
-          el("option", { value: "watch", text: "Command Watcher (run check periodically)", selected: curType === "watch" }),
-          el("option", { value: "sentinel", text: "Command Sentinel (wake only when output changes)", selected: curType === "sentinel" }),
-          el("option", { value: "webhook", text: "Incoming HTTP Webhook", selected: curType === "webhook" })
+          el("option", { value: "cron", text: "Schedule (interval or 5-field cron)", selected: curType === "cron" }),
+          el("option", { value: "fsnotify", text: "File watcher (on file edits)", selected: curType === "fsnotify" }),
+          el("option", { value: "watch", text: "Command watcher (run check periodically)", selected: curType === "watch" }),
+          el("option", { value: "sentinel", text: "Command sentinel (wake only when output changes)", selected: curType === "sentinel" }),
+          el("option", { value: "webhook", text: "Incoming HTTP webhook", selected: curType === "webhook" })
         );
 
         const schedPresetSel = el("select", { className: "select-input" },
-          el("option", { value: "", text: "— Quick schedule presets —" }),
+          el("option", { value: "", text: "Quick schedule presets" }),
           el("option", { value: "15m", text: "Every 15 minutes (15m)" }),
           el("option", { value: "1h", text: "Every hour (1h)" }),
           el("option", { value: "24h", text: "Once a day (24h)" }),
@@ -3181,8 +3958,8 @@
         const curCap = existing ? (tVal(existing, "Capability", "capability") || "notify_only") : "notify_only";
         const capSel = el("select", { className: "select-input" },
           el("option", { value: "notify_only", text: "AI Check & Report (runs prompt and posts summary to Approvals)", selected: curCap === "notify_only" || curCap === "read_only" }),
-          el("option", { value: "draft_only", text: "Draft Changes (runs in isolated workspace for review)", selected: curCap === "draft_only" }),
-          el("option", { value: "alert_only", text: "Alert Only (zero-token notification, no AI call)", selected: curCap === "alert_only" })
+          el("option", { value: "draft_only", text: "Draft changes (runs in isolated workspace for review)", selected: curCap === "draft_only" }),
+          el("option", { value: "alert_only", text: "Alert only (zero-token notification, no AI call)", selected: curCap === "alert_only" })
         );
         const curUrg = existing ? (tVal(existing, "Urgency", "urgency") || "normal") : "normal";
         const urgSel = el("select", { className: "select-input" },
@@ -3193,7 +3970,7 @@
 
         const curNotifyCh = existing ? (tVal(existing, "NotifyChannel", "notify_channel") || "") : "";
         const notifyChSel = el("select", { className: "select-input" },
-          el("option", { value: "", text: "Approvals Inbox only", selected: curNotifyCh === "" }),
+          el("option", { value: "", text: "Approvals inbox only", selected: curNotifyCh === "" }),
           ...["telegram", "discord", "slack", "email", "matrix", "mattermost", "teams", "google-chat", "whatsapp", "signal"].map((ch) =>
             el("option", { value: ch, text: ch, selected: curNotifyCh === ch })
           )
@@ -3212,15 +3989,15 @@
           placeholder: "What should soma check or do when this automation triggers?",
         });
 
-        const schedPresetField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Schedule Preset" }), schedPresetSel);
-        const intField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Interval or Cron Expression" }), intIn);
-        const pathsField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Watch Paths" }), pathsIn);
-        const debounceField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Debounce Window" }), debounceIn);
-        const cmdField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Check Command" }), cmdIn);
-        const wakeField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Wake Condition" }), wakeSel);
-        const srcField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Webhook Source Label" }), srcIn);
-        const filterField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Event Filter (optional)" }), filterIn);
-        const notifyTargetField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Delivery Target" }), notifyTargetIn);
+        const schedPresetField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Schedule preset" }), schedPresetSel);
+        const intField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Interval or cron expression" }), intIn);
+        const pathsField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Watch paths" }), pathsIn);
+        const debounceField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Debounce window" }), debounceIn);
+        const cmdField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Check command" }), cmdIn);
+        const wakeField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Wake condition" }), wakeSel);
+        const srcField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Webhook source label" }), srcIn);
+        const filterField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Event filter (optional)" }), filterIn);
+        const notifyTargetField = el("div", { className: "field" }, el("span", { className: "field-label", text: "Delivery target" }), notifyTargetIn);
 
         const syncTriggerFields = () => {
           const tp = typeSel.value;
@@ -3245,7 +4022,7 @@
         openModal(isEdit ? `Edit Automation: ${idIn.value}` : "New Automation", [
           el("div", { className: "form-grid" },
             el("div", { className: "field" }, el("span", { className: "field-label", text: "Automation ID" }), idIn),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Trigger Type" }), typeSel),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Trigger type" }), typeSel),
             schedPresetField,
             intField,
             pathsField,
@@ -3254,11 +4031,11 @@
             wakeField,
             srcField,
             filterField,
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Action Mode" }), capSel),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Action mode" }), capSel),
             el("div", { className: "field" }, el("span", { className: "field-label", text: "Urgency" }), urgSel),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Deliver Result To" }), notifyChSel),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Deliver result to" }), notifyChSel),
             notifyTargetField,
-            el("div", { className: "field full" }, el("span", { className: "field-label", text: "Instructions / Prompt" }), promptIn)
+            el("div", { className: "field full" }, el("span", { className: "field-label", text: "Instructions / prompt" }), promptIn)
           ),
           el("div", { className: "connector-actions" },
             el("button", { className: "btn-secondary", type: "button", text: "Cancel", onClick: () => closeModal(false) }),
@@ -3315,7 +4092,7 @@
             ),
             el("div", { className: "section-sub", text: "Run scheduled tasks (intervals or 5-field cron), watch files, or receive webhooks at /webhooks/triggers/<id>." })
           ),
-          el("button", { className: "btn-primary", type: "button", text: "+ New Automation", onClick: () => openTriggerModal(null, -1) })
+          el("button", { className: "btn-primary", type: "button", text: "New automation", onClick: () => openTriggerModal(null, -1) })
         )
       );
 
@@ -3335,7 +4112,7 @@
       };
 
       if (triggersList.length === 0) {
-        feed.appendChild(el("div", { className: "card muted", text: "No automations configured yet. Click + New Automation to schedule a recurring check or watch files/webhooks." }));
+        feed.appendChild(el("div", { className: "card muted", text: "No automations yet. Create one to schedule a recurring check or to watch files and webhooks." }));
       } else {
         const grid = el("div", { className: "card-grid-2" });
         for (let i = 0; i < triggersList.length; i++) {
@@ -3356,7 +4133,7 @@
           if (interval) whenParts.push(`Schedule: ${interval}`);
           if (paths.length) whenParts.push(`Paths: ${paths.join(", ")}`);
           if (tp === "webhook") whenParts.push(`POST /webhooks/triggers/${id}`);
-          if (nCh) whenParts.push(`Deliver → ${nCh}${nTgt ? ":" + nTgt : ""}`);
+          if (nCh) whenParts.push(`Deliver to ${nCh}${nTgt ? ":" + nTgt : ""}`);
           if (lr?.status) whenParts.push(`Last: ${lr.status}`);
 
           grid.appendChild(
@@ -3376,7 +4153,7 @@
                 el("button", {
                   className: "btn-primary btn-sm",
                   type: "button",
-                  text: "Run Now",
+                  text: "Run now",
                   onClick: async () => {
                     try {
                       const res = await apiPost(`/api/harness/triggers/${encodeURIComponent(id)}/run`, {});
@@ -3429,22 +4206,22 @@
       feed.appendChild(
         el("div", { className: "card card-spaced" },
           el("div", { className: "connector-title-row" },
-            el("span", { className: "connector-name", text: "Safety Guardrails" }),
+            el("span", { className: "connector-name", text: "Safety guardrails" }),
             el("span", { className: "pill", text: ".soma/triggers.yaml" })
           ),
           el("p", { className: "connector-desc", text: "Automatic brakes that pause background automations overnight, when approvals queue up, or when daily automated spend hits your limit." }),
           el("div", { className: "form-grid" },
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Quiet Hours (HH:MM-HH:MM)" }), quietIn),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Max Queued Approvals" }), maxInbIn),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Daily Automated Spend Limit (USD, 0 = off)" }), budIn),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Standalone Daemon Webhook Port" }), hookIn),
-            el("div", { className: "field" }, el("span", { className: "field-label", text: "Cleanup / GC Interval" }), gcIn)
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Quiet hours (HH:MM-HH:MM)" }), quietIn),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Max queued approvals" }), maxInbIn),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Daily automated spend limit (USD, 0 = off)" }), budIn),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Standalone daemon webhook port" }), hookIn),
+            el("div", { className: "field" }, el("span", { className: "field-label", text: "Cleanup / GC interval" }), gcIn)
           ),
           el("div", { className: "connector-actions" },
             el("button", {
               className: "btn-secondary",
               type: "button",
-              text: "Save Guardrails",
+              text: "Save guardrails",
               onClick: async () => {
                 try {
                   await saveTriggersPayload(triggersList, "Safety guardrails saved");
@@ -3486,7 +4263,7 @@
     } else if (item.proposed_content) {
       detailBlocks.push(
         el("div", { className: "field full" },
-          el("span", { className: "field-label", text: "Proposed Memory Rule / Fact" }),
+          el("span", { className: "field-label", text: "Proposed memory rule / fact" }),
           el("pre", { className: "code-block", text: item.proposed_content })
         )
       );
@@ -3514,7 +4291,7 @@
         ? "No resolved approvals yet."
         : appState.approvalsTab === "all"
           ? "No approvals or proposals recorded yet."
-          : "No pending approvals — all tasks are clear.";
+          : "Nothing is waiting for your approval.";
       feed.appendChild(el("div", { className: "card muted", text: msg }));
       return;
     }
@@ -3544,7 +4321,7 @@
               ? el("button", {
                   className: "btn-secondary btn-sm",
                   type: "button",
-                  text: item.run_title ? `Open "${item.run_title}" →` : "Open Task →",
+                  text: item.run_title ? `Open "${item.run_title}"` : "Open task",
                   onClick: () => {
                     appState.selectedRunId = item.run_id;
                     if (item.branch_id) appState.selectedBranchId = item.branch_id;
@@ -3563,7 +4340,7 @@
                   ? el("button", {
                       className: "btn-secondary btn-sm",
                       type: "button",
-                      text: "Inspect Details",
+                      text: "Inspect",
                       onClick: () => openApprovalInspectModal(item),
                     })
                   : null,
@@ -3571,12 +4348,12 @@
                   ? el("button", {
                       className: "btn-primary btn-sm",
                       type: "button",
-                      text: (item.item_kind === "approval" || item.item_kind === "reconcile") ? "Approve & Resume" : "Approve",
+                      text: (item.item_kind === "approval" || item.item_kind === "reconcile") ? "Approve and resume" : "Approve",
                       onClick: async () => {
                         try {
                           const res = await apiPost(`/api/inbox/${encodeURIComponent(item.id)}/approve`, {});
                           await refreshAll();
-                          showToast(res.resumed ? "Approved — task resumed automatically" : "Approved");
+                          showToast(res.resumed ? "Approved. Task resumed automatically" : "Approved");
                         } catch (e) { showErrorToast(e); }
                       },
                     })
@@ -3629,7 +4406,7 @@
     feed.appendChild(
       el("div", { className: "section-header" },
         el("div", null,
-          el("h2", { className: "section-title", text: "Persistent Memory Rules & Facts" }),
+          el("h2", { className: "section-title", text: "Memory" }),
           el("div", { className: "section-sub", text: "Instructions, preferences, and facts automatically injected into soma's context." })
         ),
         el("span", { className: "section-sub", text: `${mems.length} of ${allMems.length} entries` })
@@ -3647,7 +4424,7 @@
     feed.appendChild(filterBar);
 
     if (mems.length === 0) {
-      feed.appendChild(el("div", { className: "card muted", text: "No memory entries match your filter. Click + Add Memory to save a persistent rule, fact, or preference." }));
+      feed.appendChild(el("div", { className: "card muted", text: "No memories here yet. Add one to save a rule, fact or preference soma should always know." }));
     } else {
       for (const m of mems) {
         const effectiveStatusText = !m.enabled ? "Disabled" : (m.status === "active" ? "Active" : m.status);
@@ -3669,7 +4446,7 @@
                 ? el("button", {
                     className: "btn-primary btn-sm",
                     type: "button",
-                    text: "Approve & Activate",
+                    text: "Approve and activate",
                     onClick: async () => {
                       try {
                         await apiPost(`/api/memory/${encodeURIComponent(m.id)}/activate`, {});
@@ -3702,7 +4479,7 @@
                 type: "button",
                 text: "Delete",
                 onClick: () => confirmModal(
-                  "Delete Memory Entry",
+                  "Delete memory entry",
                   `Delete this ${m.kind} permanently?`,
                   "Delete Memory",
                   async () => {
@@ -3721,19 +4498,19 @@
     feed.appendChild(
       el("div", { className: "section-header card-spaced" },
         el("div", null,
-          el("h2", { className: "section-title", text: "Agent Skills (SKILL.md)" }),
+          el("h2", { className: "section-title", text: "Skills" }),
           el("div", { className: "section-sub", text: "Reusable workflow instructions discovered in .soma/skills, .agents/skills, or .skills." })
         ),
-        el("span", { className: "section-sub", text: `${skills.length} skill(s)` })
+        el("span", { className: "section-sub", text: `${skills.length} skill${skills.length === 1 ? "" : "s"}` })
       )
     );
     if (skills.length === 0) {
-      feed.appendChild(el("div", { className: "card muted", text: "No skills installed yet. Click + New Skill to author a reusable SKILL.md playbook." }));
+      feed.appendChild(el("div", { className: "card muted", text: "No skills yet. Create one to give soma a reusable set of instructions (a SKILL.md file)." }));
     } else {
       const grid = el("div", { className: "card-grid-2" });
       for (const sk of skills) {
         const bCls = sk.badge === "CLEAN" ? "ok" : sk.badge === "WARN" ? "warn" : "err";
-        const bText = sk.badge === "CLEAN" ? "Verified" : sk.badge === "WARN" ? `${sk.lint_count} Warning(s)` : "Blocked by Security Lint";
+        const bText = sk.badge === "CLEAN" ? "Verified" : sk.badge === "WARN" ? `${sk.lint_count} warning${sk.lint_count === 1 ? "" : "s"}` : "Blocked by security lint";
         grid.appendChild(
           el("div", { className: "card connector-card" },
             el("div", { className: "connector-info" },
@@ -3786,7 +4563,7 @@
         el("button", {
           className: "btn-primary",
           type: "button",
-          text: "Save Changes",
+          text: "Save changes",
           onClick: async () => {
             try {
               await apiPost(`/api/memory/${encodeURIComponent(m.id)}/update`, { content: contentIn.value.trim() });
@@ -3803,7 +4580,7 @@
   function openAddMemoryModal() {
     const scopeSel = el("select", { className: "select-input" },
       el("option", { value: "global", text: "Global (all tasks in this store)" }),
-      el("option", { value: "workspace", text: "This Workspace Only" })
+      el("option", { value: "workspace", text: "This workspace only" })
     );
     const kindSel = el("select", { className: "select-input" },
       el("option", { value: "rule", text: "Rule (must follow)" }),
@@ -3812,18 +4589,18 @@
     );
     const contentIn = el("textarea", { className: "field-textarea", rows: 4, placeholder: "e.g. Always run `go test -race ./...` before finishing code changes." });
 
-    openModal("Add Memory Rule / Fact", [
+    openModal("Add a memory", [
       el("div", { className: "form-grid" },
         el("div", { className: "field" }, el("span", { className: "field-label", text: "Scope" }), scopeSel),
         el("div", { className: "field" }, el("span", { className: "field-label", text: "Type" }), kindSel),
-        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Instruction or Fact" }), contentIn)
+        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Instruction or fact" }), contentIn)
       ),
       el("div", { className: "connector-actions" },
         el("button", { className: "btn-secondary", type: "button", text: "Cancel", onClick: () => closeModal(false) }),
         el("button", {
           className: "btn-primary",
           type: "button",
-          text: "Save Memory",
+          text: "Save memory",
           onClick: async () => {
             if (!contentIn.value.trim()) { showModalError("Memory content is required"); return; }
             try {
@@ -3864,18 +4641,18 @@
     nameIn.addEventListener("input", syncFrontmatter);
     descIn.addEventListener("input", syncFrontmatter);
 
-    openModal("Create Agent Skill (SKILL.md)", [
+    openModal("New skill", [
       el("div", { className: "form-grid" },
-        el("div", { className: "field" }, el("span", { className: "field-label", text: "Skill Name" }), nameIn),
-        el("div", { className: "field" }, el("span", { className: "field-label", text: "Short Description" }), descIn),
-        el("div", { className: "field full" }, el("span", { className: "field-label", text: "SKILL.md Content" }), bodyIn)
+        el("div", { className: "field" }, el("span", { className: "field-label", text: "Skill name" }), nameIn),
+        el("div", { className: "field" }, el("span", { className: "field-label", text: "Short description" }), descIn),
+        el("div", { className: "field full" }, el("span", { className: "field-label", text: "SKILL.md content" }), bodyIn)
       ),
       el("div", { className: "connector-actions" },
         el("button", { className: "btn-secondary", type: "button", text: "Cancel", onClick: () => closeModal(false) }),
         el("button", {
           className: "btn-primary",
           type: "button",
-          text: "Create Skill",
+          text: "Create skill",
           onClick: async () => {
             const cleanName = nameIn.value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
             if (!cleanName) { showModalError("Skill name is required (e.g. deploy-check)"); return; }
@@ -3944,20 +4721,20 @@
       }))
     );
     const profSel = el("select", { className: "select-input" },
-      el("option", { value: "worker", text: "Worker — Fast, scoped execution", selected: appState.profile === "worker" }),
-      el("option", { value: "frontier", text: "Frontier — Deep multi-step reasoning", selected: appState.profile === "frontier" })
+      el("option", { value: "worker", text: "Worker: fast, scoped execution", selected: appState.profile === "worker" }),
+      el("option", { value: "frontier", text: "Frontier: deep multi-step reasoning", selected: appState.profile === "frontier" })
     );
 
-    openModal("Model & Execution Depth", [
+    openModal("Model and depth", [
       el("div", { className: "form-grid" },
-        el("div", { className: "field full" }, el("span", { className: "field-label", text: "AI Model Profile" }), modSel),
-        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Execution Depth" }), profSel)
+        el("div", { className: "field full" }, el("span", { className: "field-label", text: "AI model profile" }), modSel),
+        el("div", { className: "field full" }, el("span", { className: "field-label", text: "Execution depth" }), profSel)
       ),
       el("div", { className: "connector-actions" },
         el("button", {
           className: "btn-secondary",
           type: "button",
-          text: "Manage Models…",
+          text: "Manage models",
           onClick: () => {
             closeModal(true);
             appState.harnessTab = "provider";
@@ -3997,6 +4774,10 @@
       document.getElementById("appShell").classList.toggle("sidebar-collapsed");
     });
 
+    document.getElementById("remoteAccessBtn").addEventListener("click", () => {
+      appState.harnessTab = "remote";
+      switchView("harness");
+    });
     document.getElementById("mobileMenuBtn").addEventListener("click", openMobileDrawer);
     document.getElementById("mobileCloseBtn").addEventListener("click", closeMobileDrawer);
     document.getElementById("sidebarBackdrop").addEventListener("click", closeMobileDrawer);
@@ -4021,6 +4802,11 @@
     document.getElementById("newTaskBtn").addEventListener("click", startNewTask);
     document.getElementById("brandHomeBtn").addEventListener("click", startNewTask);
     document.getElementById("mobileNewTaskBtn").addEventListener("click", startNewTask);
+    document.getElementById("railNewTaskBtn").addEventListener("click", startNewTask);
+    document.getElementById("heroInspectorBtn").addEventListener("click", () => {
+      appState.detailsOpen = !appState.detailsOpen;
+      renderTasksView();
+    });
 
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -4142,16 +4928,55 @@
       });
     }
 
+    // A desktop that was launched a moment ago answers with a proxy error until its screen server
+    // is up. Retry quietly instead of leaving the error text in the frame.
+    ["deskPreviewFrame", "splitDesktopFrame", "desktopFrame"].forEach((id) => {
+      const frame = document.getElementById(id);
+      if (!frame) return;
+      let tries = 0;
+      frame.addEventListener("load", () => {
+        let text = "";
+        try { text = frame.contentDocument?.body?.textContent || ""; } catch (_) { return; }
+        if (!/desktop proxy error/i.test(text)) { tries = 0; return; }
+        if (tries >= 20 || !frame.getAttribute("data-src")) return;
+        tries++;
+        setTimeout(() => {
+          const src = frame.getAttribute("data-src");
+          if (src) frame.src = src;
+        }, 1500);
+      });
+    });
+
     // Live Desktop Split Pane Controls
     const toggleSplit = () => {
       appState.splitDesktopOpen = !appState.splitDesktopOpen;
       renderSplitDesktop();
+      renderDeskPreview();
     };
+    document.getElementById("deskPreviewOpen").addEventListener("click", toggleSplit);
+    document.getElementById("deskPreviewLaunch").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "Launching";
+      try {
+        const desk = await apiPost("/api/desktop/start", {});
+        if (appState.harness) appState.harness.desktop = desk;
+        renderChrome();
+        renderDeskPreview();
+        showToast("The desktop is running");
+      } catch (e) {
+        showErrorToast(e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Launch";
+      }
+    });
     document.getElementById("floatingDesktopBtn").addEventListener("click", toggleSplit);
     document.getElementById("splitDesktopBtn").addEventListener("click", toggleSplit);
     document.getElementById("splitCloseBtn").addEventListener("click", () => {
       appState.splitDesktopOpen = false;
       renderSplitDesktop();
+      renderDeskPreview();
     });
     document.getElementById("splitExpandDesktopBtn").addEventListener("click", () => {
       appState.splitDesktopOpen = false;
@@ -4166,12 +4991,12 @@
         if (appState.harness) appState.harness.desktop = desk;
         renderChrome();
         renderSplitDesktop();
-        showToast("Virtual Desktop running");
+        showToast("Virtual desktop running");
       } catch (e) {
         showErrorToast(e);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Launch Desktop";
+        btn.textContent = "Launch desktop";
       }
     });
 
@@ -4204,6 +5029,12 @@
       appState.detailsOpen = !appState.detailsOpen;
       renderTasksView();
     });
+    document.querySelectorAll("[data-task-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        appState.taskFilter = btn.dataset.taskFilter;
+        renderChrome();
+      });
+    });
     document.getElementById("resumeBtn").addEventListener("click", async () => {
       const br = getSelectedBranch(getSelectedRun());
       if (!br) return;
@@ -4226,9 +5057,9 @@
       try {
         const res = await apiPost(`/api/branches/${encodeURIComponent(br.id)}/replay`, {});
         if (res.diverged) {
-          showToast("Audit warning: step history hash mismatch detected!", true);
+          showToast("Replay found a mismatch: the recorded step history does not match its hashes.", true);
         } else {
-          showToast(`Audit passed: all ${res.verified_count} step(s) cryptographically verified`);
+          showToast(`Replay verified: all ${res.verified_count} step hashes match`);
         }
       } catch (e) { showErrorToast(e); }
     });
@@ -4246,12 +5077,12 @@
         if (appState.harness) appState.harness.desktop = desk;
         renderChrome();
         renderDesktopView();
-        showToast("Virtual Desktop running");
+        showToast("Virtual desktop running");
       } catch (e) {
         showErrorToast(e);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Launch Desktop";
+        btn.textContent = "Launch desktop";
       }
     });
     document.getElementById("desktopStopBtn").addEventListener("click", async () => {
@@ -4262,7 +5093,7 @@
         renderChrome();
         renderDesktopView();
         renderSplitDesktop();
-        showToast("Virtual Desktop stopped");
+        showToast("Virtual desktop stopped");
       } catch (e) { showErrorToast(e); }
     });
     const toggleTakeOver = async () => {
@@ -4274,7 +5105,7 @@
       } catch (_) {}
       showToast(
         appState.desktopTakeOver
-          ? "Manual control enabled — click Hand Back Control when done"
+          ? "You are in control. Hand back control when you are done."
           : "Returned desktop to View-Only (Agent Control)"
       );
     };
@@ -4282,7 +5113,7 @@
     document.getElementById("splitTakeOverBtn").addEventListener("click", toggleTakeOver);
     [document.getElementById("desktopShield"), document.getElementById("splitDesktopShield")].forEach((sh) => {
       sh?.addEventListener("click", () => {
-        showToast("View-only mode protects agent work — click Take Over to control");
+        showToast("View only, so the agent is not interrupted. Take over to control it yourself.");
       });
     });
 
@@ -4374,6 +5205,11 @@
   initTheme();
   restoreFromHash();
   wireEvents();
-  refreshAll().catch((e) => showErrorToast(e));
+  refreshAll()
+    .catch((e) => showErrorToast(e))
+    .finally(() => {
+      // Motion starts only after the first state has painted, so nothing slides on load.
+      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("appShell").classList.add("ready")));
+    });
   connectSSE();
 })();
