@@ -127,8 +127,19 @@ func ensureColumn(db *sql.DB, table, column, decl string) error {
 	return err
 }
 
+// dbFileURL returns the file: URL for a database path. A Windows path ("C:\dir\project.db")
+// must become "file:///C:/dir/project.db"; left as-is, the drive letter is parsed as the URI
+// authority and SQLite rejects it.
+func dbFileURL(dbPath string) url.URL {
+	p := filepath.ToSlash(dbPath)
+	if filepath.VolumeName(dbPath) != "" {
+		p = "/" + p
+	}
+	return url.URL{Scheme: "file", Path: p}
+}
+
 func buildSQLiteDSN(dbPath string, readOnly bool) string {
-	u := url.URL{Scheme: "file", Path: dbPath}
+	u := dbFileURL(dbPath)
 	q := url.Values{}
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "foreign_keys(ON)")
