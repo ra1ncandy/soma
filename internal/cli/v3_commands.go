@@ -96,7 +96,7 @@ func newDaemonCmd() *cobra.Command {
 				ks, bErr := bridge.NewKernelServer(st, bridge.ServerConfig{
 					SomaDir:      st.SomaDir(),
 					WorkspaceDir: absDir,
-					Version:      Version,
+					Version:      CurrentVersion(),
 					Provider:     prov,
 				})
 				if bErr != nil {
@@ -292,7 +292,7 @@ func newBridgeCmd() *cobra.Command {
 			ks, err := bridge.NewKernelServer(st, bridge.ServerConfig{
 				SomaDir:      st.SomaDir(),
 				WorkspaceDir: absDir,
-				Version:      Version,
+				Version:      CurrentVersion(),
 				Provider:     prov,
 			})
 			if err != nil {
@@ -421,6 +421,7 @@ func newBridgeCmd() *cobra.Command {
 					AlertChatID:    alertChat,
 				})
 				adp.Pairing = ps
+				adp.Gateway = bridge.NewGateway(client, somaDir)
 				fmt.Fprintf(cmd.OutOrStdout(), "Starting Telegram bridge (allowed_users=%d)\n",
 					len(adp.Config.AllowedUserIDs))
 				return adp.Run(ctx)

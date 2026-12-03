@@ -32,6 +32,9 @@ type TelegramAdapter struct {
 	Config     TelegramConfig
 	Pairing    *PairingStore
 	HTTPClient *http.Client
+	// Gateway, when set, keeps one conversation per chat: a message continues the chat's last
+	// run instead of starting a new one. Without it every message is a new run.
+	Gateway *Gateway
 
 	mu        sync.Mutex
 	offset    int64
@@ -178,14 +181,23 @@ func (a *TelegramAdapter) pollUpdates(ctx context.Context, waitSeconds int) (int
 		cmd, ok := ParseCommand(upd.Message.Text)
 		var reply string
 		var cmdErr error
-		if ok {
+		text := strings.TrimSpace(upd.Message.Text)
+		sessKey := fmt.Sprintf("operator:telegram:%d", userID)
+		source := fmt.Sprintf("telegram:%d", chatID)
+		switch {
+		case ok && (cmd.Name == "new" || cmd.Name == "reset") && a.Gateway != nil:
+			a.Gateway.ResetSession(sessKey)
+			reply = "Started a new conversation."
+		case ok:
 			reply, cmdErr = dispatchBridgeCommand(ctx, a.Client, "telegram", fmt.Sprintf("telegram:%d", userID), "/", cmd)
-		} else if strings.TrimSpace(upd.Message.Text) != "" && chatID == userID && a.Client != nil {
-			res, sErr := a.Client.StartRun(ctx, StartRunRequest{
-				Goal:   strings.TrimSpace(upd.Message.Text),
-				Source: fmt.Sprintf("telegram:%d", chatID),
-				Sync:   true,
-			})
+		case text != "" && chatID == userID && a.Client != nil:
+			var res StartRunResponse
+			var sErr error
+			if a.Gateway != nil {
+				res, sErr = a.Gateway.Converse(ctx, sessKey, "telegram", strconv.FormatInt(chatID, 10), text)
+			} else {
+				res, sErr = a.Client.StartRun(ctx, StartRunRequest{Goal: text, Source: source, Sync: true})
+			}
 			if sErr != nil {
 				cmdErr = sErr
 			} else if strings.TrimSpace(res.Summary) != "" {
@@ -193,7 +205,7 @@ func (a *TelegramAdapter) pollUpdates(ctx context.Context, waitSeconds int) (int
 			} else {
 				reply = fmt.Sprintf("run %s (%s)", res.RunID, res.Status)
 			}
-		} else {
+		default:
 			continue
 		}
 		if cmdErr != nil {

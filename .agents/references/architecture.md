@@ -19,7 +19,7 @@
 | `internal/vmem` | Content-addressed virtual memory (`@page_XXXX`), zstd spilling, structural previewers, `page_grep`, `page_slice`, `page_search` | `vmem.go`, `preview.go` |
 | `internal/embed` | Hybrid RRF retrieval (`LocalSimHashEmbedder` offline + OpenAI-compatible `/v1/embeddings` with 256-dim `int8` Matryoshka quantization) | `embed.go` |
 | `internal/memory` | Bi-temporal provenance memory graph (`QueryAsOf`, `SUPERSEDES`/`MERGES`, *MINJA* untrusted quarantine, epoch-pinned Top-K retrieval) | `memory.go` |
-| `internal/sandbox` | Fail-closed OS sandboxing (`bwrap` on Linux, Seatbelt on macOS, ephemeral Docker, remote SSH, env scrubbing; Landlock probe-only) | `sandbox.go`, `bwrap_linux.go`, `landlock_linux.go`, `seatbelt.go`, `remote_backends.go` |
+| `internal/sandbox` | Fail-closed OS sandboxing (`bwrap` on Linux, Seatbelt on macOS, env scrubbing) | `sandbox.go`, `bwrap_linux.go`, `seatbelt.go` |
 | `internal/broker` | Secretless host-side capability brokers (`HTTPBroker`, `SSHBroker`, `FSBroker`) with run-wide taint parity and remote mutual-exclusion leases | `broker.go`, `http_broker.go`, `ssh_broker.go`, `fs_broker.go` |
 | `internal/taint` | Data/action-level provenance taint (`trusted_user`, `trusted_repo`, `untrusted_external`), `DeclassifyStructured`, Confused Deputy defense | `taint.go` |
 | `internal/policy` | Effect classification (`read_only`, `workspace_write`, `external_write`, `irreversible_write`) and allow/ask/deny policy decisions | `policy.go` |

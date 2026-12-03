@@ -13,7 +13,7 @@ Read `SECURITY.md` before changing any security boundary.
 
 ## Key Files
 
-- `internal/sandbox/` — `bwrap_linux.go`, `landlock_linux.go` (probe-only), `seatbelt.go`, `remote_backends.go`, `sandbox.go` (`ScrubEnv`)
+- `internal/sandbox/` — `bwrap_linux.go`, `seatbelt.go`, `sandbox.go` (`ScrubEnv`)
 - `internal/taint/taint.go` — Trust tiers (`trusted_user`, `trusted_repo`, `untrusted_external`), `DeclassifyStructured`
 - `internal/policy/policy.go` — Effect classes and decision evaluation
 - `internal/broker/` — `broker.go` (`Router`), `http_broker.go`, `ssh_broker.go`, `fs_broker.go`

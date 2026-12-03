@@ -24,8 +24,6 @@ import (
 	"github.com/ra1ncandy/soma/internal/webui"
 )
 
-const Version = "v0.4.0 (RFC-0001 v2.1 Complete — Shadow Gauntlet & Branching Search)"
-
 type projectConfig struct {
 	Version       int    `yaml:"version"`
 	DefaultModel  string `yaml:"default_model"`
@@ -45,6 +43,7 @@ func NewRootCmd() *cobra.Command {
 
 	root.AddCommand(
 		newVersionCmd(),
+		newLoginCmd(),
 		newArenaCmd(),
 		newInitCmd(),
 		newAskCmd(),
@@ -80,16 +79,6 @@ func NewRootCmd() *cobra.Command {
 		newBackupCmd(),
 	)
 	return root
-}
-
-func newVersionCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "version",
-		Short: "Print soma kernel version",
-		Run: func(cmd *cobra.Command, _ []string) {
-			fmt.Fprintln(cmd.OutOrStdout(), "soma", Version)
-		},
-	}
 }
 
 func newInitCmd() *cobra.Command {
@@ -135,7 +124,7 @@ func newInitCmd() *cobra.Command {
 				return err
 			}
 
-			bwrapStatus, llABI, ready := probeSandboxEnvironment()
+			sandboxStatus, ready := probeSandboxEnvironment()
 			badge := "DEGRADED"
 			if ready {
 				badge = "READY"
@@ -144,7 +133,7 @@ func newInitCmd() *cobra.Command {
 			fmt.Fprintf(out, "Initialized soma workspace: %s\n", absDir)
 			fmt.Fprintf(out, "  SQLite WAL:  %s\n", st.DBPath())
 			fmt.Fprintf(out, "  Workspace:   %s\n", wsKind)
-			fmt.Fprintf(out, "  Sandbox:     [%s] bwrap=%s, landlock_abi=%d\n", badge, bwrapStatus, llABI)
+			fmt.Fprintf(out, "  Sandbox:     [%s] %s\n", badge, sandboxStatus)
 			return nil
 		},
 	}
@@ -623,7 +612,18 @@ func selectProvider(workspaceDir string, useMock bool) (dag.ModelProvider, strin
 				return prov, m, nil
 			}
 		}
-		return nil, "", errors.New("no provider configured: set SOMA_API_BASE and SOMA_MODEL, add a model in the dashboard (soma web → Settings → Models & Providers), or pass --mock")
+		// Then what `soma login --global` saved for every project of this user.
+		if home, hErr := os.UserHomeDir(); hErr == nil && home != "" && filepath.Clean(home) != filepath.Clean(workspaceDir) {
+			if prov, m, ok := webui.ResolveDefaultProviderFromHarness(context.Background(), nil, home); ok {
+				if _, isMock := prov.(*dag.MockProvider); !isMock {
+					if model != "" {
+						m = model
+					}
+					return prov, m, nil
+				}
+			}
+		}
+		return nil, "", errors.New("no provider configured: run `soma login` (add --global to use it in every project), or set SOMA_API_BASE and SOMA_MODEL, or add a model in the dashboard (soma web → Settings → Models & Providers), or pass --mock")
 	}
 	if model == "" {
 		return nil, "", fmt.Errorf("no model configured for %s: set SOMA_MODEL or default_model in .soma/config.yaml", baseURL)

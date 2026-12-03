@@ -3,9 +3,9 @@
 `soma` relies on **environment-enforced security**, never prompt-level willpower. Preserve these invariants across `internal/sandbox`, `internal/broker`, `internal/taint`, `internal/policy`, `internal/memory`, and `internal/dag`:
 
 1. **Fail-Closed OS Sandboxing**
-   - Both synchronous `exec` and asynchronous `bg_exec` must execute inside the same fail-closed sandbox (`bwrap` with `--unshare-net --unshare-pid --unshare-ipc --unshare-uts --new-session --cap-drop ALL --die-with-parent --clearenv` on Linux; Seatbelt on macOS; ephemeral Docker or scrubbed remote SSH).
+   - Both synchronous `exec` and asynchronous `bg_exec` must execute inside the same fail-closed sandbox (`bwrap` with `--unshare-net --unshare-pid --unshare-ipc --unshare-uts --new-session --cap-drop ALL --die-with-parent --clearenv` on Linux; Seatbelt on macOS). There is no other backend.
    - If no usable sandbox backend is available, shell execution **must return an error** — never silently fall back to unsandboxed host execution.
-   - Note that Linux Landlock is currently probed by `soma init` only, not an enforcement backend.
+   - `bwrap` is the only Linux backend. `soma init` and `soma doctor` must report the sandbox as ready only when a backend can actually run commands.
    - Pinned oracle test files must remain bind-mounted read-only (`EROFS`) inside the sandbox so an agent cannot tamper with verification tests.
 
 2. **Run-Wide Provenance Taint Parity (`internal/taint`, `internal/dag`, `internal/broker`)**

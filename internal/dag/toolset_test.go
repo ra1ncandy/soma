@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/ra1ncandy/soma/internal/broker"
 )
 
 func TestWorkOrderTools(t *testing.T) {
@@ -96,5 +98,42 @@ func TestKernelSystemPromptForToolSet(t *testing.T) {
 	withDesktop := kernelSystemPrompt(WorkOrderTools(WorkOrderOptions{Desktop: true}))
 	if !strings.Contains(withDesktop, promptDesktopRule) || strings.Contains(withDesktop, "Available workspace tools:") {
 		t.Error("a run with a desktop keeps the desktop rule and still drops the tool sentence")
+	}
+}
+
+// A run whose tool runner has no broker router is not offered broker_call; one that has it is.
+func TestBrokerCallIsOfferedOnlyWithABroker(t *testing.T) {
+	has := func(names []string, want string) bool {
+		for _, n := range names {
+			if n == want {
+				return true
+			}
+		}
+		return false
+	}
+	without := &Executor{Tools: &LocalToolRunner{}}
+	got := without.offeredTools()
+	if got == nil || has(got, "broker_call") {
+		t.Fatalf("broker_call offered without a broker: %v", got)
+	}
+	if !has(got, "exec") || !has(got, "fs_read") || len(got) != len(openAITools())-1 {
+		t.Fatalf("only broker_call may be dropped, got %d of %d tools", len(got), len(openAITools()))
+	}
+	for _, sc := range syscallsFor(got) {
+		if sc.Name == "broker_call" {
+			t.Fatal("broker_call is still in the Layer 0 syscall list")
+		}
+	}
+	with := &Executor{Tools: &LocalToolRunner{Broker: &broker.Router{}}}
+	if with.offeredTools() != nil {
+		t.Fatalf("a run with a broker must keep the full tool list, got %v", with.offeredTools())
+	}
+	restricted := &Executor{Tools: &LocalToolRunner{}, ToolSet: []string{"exec", "broker_call"}}
+	if got := restricted.offeredTools(); len(got) != 1 || got[0] != "exec" {
+		t.Fatalf("restricted set: %v", got)
+	}
+	// Scripted runners used by the conformance suites are left alone.
+	if (&Executor{}).offeredTools() != nil {
+		t.Fatal("an executor without a local tool runner must keep its tool set unchanged")
 	}
 }

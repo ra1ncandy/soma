@@ -310,3 +310,34 @@ func TestStartAutoBackupIsBackgroundAndHonoursOptOut(t *testing.T) {
 	}
 	t.Fatalf("no automatic backup appeared; log=%q", log.String())
 }
+
+func TestDoctorCrashReportsListsRecentReportsOnly(t *testing.T) {
+	dir := t.TempDir()
+	if c := doctorCrashReports(dir, time.Now()); c.Status != statusOK || !strings.Contains(c.Message, dir) {
+		t.Fatalf("empty directory: %+v", c)
+	}
+
+	body := "soma crash report\n--- runtime crash output ---\npanic: x\n"
+	fresh := filepath.Join(dir, "20260101T000000Z-1.log")
+	stale := filepath.Join(dir, "20200101T000000Z-2.log")
+	headerOnly := filepath.Join(dir, "20260102T000000Z-3.log")
+	for _, p := range []string{fresh, stale} {
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(headerOnly, []byte("soma crash report\n--- runtime crash output ---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-30 * 24 * time.Hour)
+	_ = os.Chtimes(stale, old, old)
+
+	c := doctorCrashReports(dir, time.Now())
+	listed := strings.Join(c.Details, "\n")
+	if c.Status != statusWarn || !strings.Contains(c.Message, dir) || !strings.Contains(listed, fresh) {
+		t.Errorf("a fresh report must be a warning naming the directory: %+v", c)
+	}
+	if strings.Contains(listed, stale) || strings.Contains(listed, headerOnly) {
+		t.Errorf("an old report or one without a crash was listed: %q", listed)
+	}
+}

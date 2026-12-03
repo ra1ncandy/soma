@@ -70,29 +70,6 @@ func TestParseToolEnv(t *testing.T) {
 	}
 }
 
-func TestBwrapArgsIncludeToolMountsReadOnly(t *testing.T) {
-	ws := t.TempDir()
-	tools := t.TempDir()
-	args, err := BuildBwrapArgs(ExecSpec{WorkspaceDir: ws, Command: "true", ToolMounts: []ToolMount{{Host: tools, Dest: "/opt/tools"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	joined := strings.Join(args, " ")
-	if !strings.Contains(joined, "--ro-bind "+tools+" /opt/tools") {
-		t.Fatalf("tool mount missing or not read-only: %s", joined)
-	}
-	if strings.Contains(joined, "--bind "+tools) {
-		t.Fatalf("tool mount must never be writable: %s", joined)
-	}
-	if !strings.Contains(joined, "--ro-bind-try /etc/fonts /etc/fonts") {
-		t.Fatalf("font configuration missing: %s", joined)
-	}
-	// The host's account list is never exposed: /etc/passwd comes from soma's own file.
-	if strings.Contains(joined, "--ro-bind /etc/passwd") || strings.Contains(joined, "--ro-bind-try /etc/passwd") {
-		t.Fatalf("host passwd must not be bound: %s", joined)
-	}
-}
-
 // In the real sandbox: the current user has a name, tool mounts are readable and not writable,
 // and the host's passwd is not what the command sees.
 func TestSandboxIdentityAndToolMountLive(t *testing.T) {

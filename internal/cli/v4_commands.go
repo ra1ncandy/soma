@@ -74,7 +74,7 @@ func newShadowCmd() *cobra.Command {
 				}
 			}
 
-			rep, err := shadow.NewRunner(st, sandbox.NewManager(), Version).RunGauntlet(cmd.Context(), base)
+			rep, err := shadow.NewRunner(st, sandbox.NewManager(), CurrentVersion()).RunGauntlet(cmd.Context(), base)
 			if err != nil {
 				return err
 			}

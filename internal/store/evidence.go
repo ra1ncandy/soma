@@ -163,3 +163,43 @@ func (s *Store) ListBranchActions(ctx context.Context, branchID string) ([]Actio
 	}
 	return out, rows.Err()
 }
+
+// ListAllMemoryExposures returns every recorded exposure, oldest first.
+func (s *Store) ListAllMemoryExposures(ctx context.Context) ([]MemoryExposure, error) {
+	rows, err := s.reader.QueryContext(ctx, `
+		SELECT snapshot_id, memory_id, run_id, branch_id, epoch, arm, kind, rank, cosine, bm25, created_at
+		FROM memory_exposures ORDER BY created_at ASC, snapshot_id ASC, rank ASC, memory_id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []MemoryExposure
+	for rows.Next() {
+		var x MemoryExposure
+		if err := rows.Scan(&x.SnapshotID, &x.MemoryID, &x.RunID, &x.BranchID, &x.Epoch, &x.Arm, &x.Kind, &x.Rank, &x.Cosine, &x.BM25, &x.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+// ListAllOutcomes returns every outcome signal of every branch, oldest first.
+func (s *Store) ListAllOutcomes(ctx context.Context) ([]RunOutcome, error) {
+	rows, err := s.reader.QueryContext(ctx, `
+		SELECT id, run_id, branch_id, signal, source, detail_json, created_at
+		FROM run_outcomes ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []RunOutcome
+	for rows.Next() {
+		var o RunOutcome
+		if err := rows.Scan(&o.ID, &o.RunID, &o.BranchID, &o.Signal, &o.Source, &o.DetailJSON, &o.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}

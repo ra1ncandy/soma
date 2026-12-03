@@ -14,8 +14,12 @@ import (
 	"github.com/ra1ncandy/soma/internal/bridge"
 )
 
+// version is stamped at build time via -ldflags "-X main.version=...".
+var version = "dev"
+
 func main() {
 	var (
+		showVersion  bool
 		somaDir      string
 		botToken     string
 		publicKey    string
@@ -34,7 +38,12 @@ func main() {
 	flag.StringVar(&allowedChans, "allowed-channels", os.Getenv("DISCORD_ALLOWED_CHANNELS"), "Comma-separated allowlisted Discord channel IDs")
 	flag.StringVar(&listenAddr, "listen", envOr("DISCORD_LISTEN_ADDR", "127.0.0.1:8790"), "Interactions HTTP listen address")
 	flag.DurationVar(&pollInterval, "poll", 5*time.Second, "Inbox alert poll interval")
+	flag.BoolVar(&showVersion, "version", false, "Print version and exit")
 	flag.Parse()
+	if showVersion {
+		fmt.Println("soma-bridge-discord", version)
+		return
+	}
 
 	sockPath := filepath.Join(somaDir, "kernel.sock")
 	tokPath := filepath.Join(somaDir, "bridge.token")

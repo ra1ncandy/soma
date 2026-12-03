@@ -128,6 +128,8 @@ func newAskCmd() *cobra.Command {
 
 			execDag := dag.NewExecutor(st, prov, tools, selectProfile(profileName))
 			execDag.AccountIDs = []string{accID}
+			// SOMA_EMBED_URL / SOMA_EMBED_MODEL: semantic memory retrieval instead of the built-in one.
+			configureEmbedderFromEnv(execDag)
 			// A one-shot work order has nobody to answer a status report: a reply that leaves work
 			// open is sent back once instead of ending the run. SOMA_COMPLETION_GUARD=0 turns it off.
 			execDag.CompletionGuard = completionGuardEnabled(os.Getenv("SOMA_COMPLETION_GUARD"))
@@ -199,8 +201,8 @@ func newAskCmd() *cobra.Command {
 }
 
 func newChatCmd() *cobra.Command {
-	var wsDir, profileName, guiModel string
-	var useMock, enableBrowser, enableDesktop bool
+	var wsDir, profileName, guiModel, resumeID string
+	var useMock, enableBrowser, enableDesktop, continueLast bool
 	var maxTurns int
 
 	cmd := &cobra.Command{
@@ -236,6 +238,8 @@ func newChatCmd() *cobra.Command {
 
 			execDag := dag.NewExecutor(st, prov, tools, selectProfile(profileName))
 			execDag.AccountIDs = []string{accID}
+			// SOMA_EMBED_URL / SOMA_EMBED_MODEL: semantic memory retrieval instead of the built-in one.
+			configureEmbedderFromEnv(execDag)
 			if gm := resolveGUIModel(guiModel); gm != "" {
 				execDag.GUIConfig = &dag.GUISubagentConfig{Provider: prov, ModelID: gm, MCPManager: mcpMgr}
 			}
@@ -246,7 +250,14 @@ func newChatCmd() *cobra.Command {
 			execDag.OnDelta = func(_, text string) { streamed = true; fmt.Fprint(out, text) }
 			fmt.Fprintf(out, "soma chat (model=%s workspace=%s browser=%v desktop=%v) — /help for commands\n", modelID, absWS, enableBrowser, enableDesktop)
 			sess := &chatSession{st: st, ex: execDag, ws: absWS, accID: accID, modelID: modelID, maxTurns: maxTurns, out: out, streamed: &streamed}
-			return sess.loop(cmd.Context(), cmd.InOrStdin())
+			if err := sess.resumeAtStart(cmd.Context(), resumeID, continueLast); err != nil {
+				return err
+			}
+			err = sess.loop(cmd.Context(), cmd.InOrStdin())
+			if sess.branchID != "" {
+				fmt.Fprintf(out, "\nContinue this conversation later with: soma chat --resume %s\n", sess.branchID)
+			}
+			return err
 		},
 	}
 	cmd.Flags().StringVar(&wsDir, "dir", ".", "Workspace directory (auto-initializes .soma/)")
@@ -256,6 +267,9 @@ func newChatCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&enableBrowser, "browser", false, "Attach @playwright/mcp browser automation")
 	cmd.Flags().BoolVar(&enableDesktop, "desktop", false, "Attach isolated Docker desktop")
 	cmd.Flags().IntVar(&maxTurns, "max-turns", 60, "Maximum turns per message")
+	cmd.Flags().BoolVarP(&continueLast, "continue", "c", false, "Continue the most recent conversation in this workspace")
+	cmd.Flags().StringVar(&resumeID, "resume", "", "Continue the conversation with this branch id (see /sessions)")
+	cmd.MarkFlagsMutuallyExclusive("continue", "resume")
 	return cmd
 }
 

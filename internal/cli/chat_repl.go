@@ -178,6 +178,73 @@ func (c *chatSession) command(ctx context.Context, line string) bool {
 	return false
 }
 
+// resumeAtStart attaches the session to an earlier conversation before the first prompt:
+// the one named by branchID, or with continueLast the most recently used one in this store.
+func (c *chatSession) resumeAtStart(ctx context.Context, branchID string, continueLast bool) error {
+	branchID = strings.TrimSpace(branchID)
+	if branchID == "" && !continueLast {
+		return nil
+	}
+	if branchID == "" {
+		id, err := latestConversation(ctx, c.st)
+		if err != nil {
+			return err
+		}
+		if id == "" {
+			fmt.Fprintln(c.out, "No earlier conversation here; starting a new one.")
+			return nil
+		}
+		branchID = id
+	}
+	br, err := c.st.GetBranch(ctx, branchID)
+	if err != nil {
+		return fmt.Errorf("cannot resume %s: %w (list conversations with /sessions)", branchID, err)
+	}
+	c.branchID = br.ID
+	goal := ""
+	if run, rErr := c.st.GetRun(ctx, br.RunID); rErr == nil {
+		goal = oneLineTrunc(run.GoalSpec, 70)
+	}
+	fmt.Fprintf(c.out, "Continuing %s (%s): %s\n", br.ID, br.Status, goal)
+	return nil
+}
+
+// latestConversation returns the main branch of the most recently used run, or "" when the
+// store has none.
+func latestConversation(ctx context.Context, st *store.Store) (string, error) {
+	runs, err := st.ListRuns(ctx)
+	if err != nil {
+		return "", err
+	}
+	var latest *store.Run
+	for i := range runs {
+		r := &runs[i]
+		if latest == nil || lastUsed(*r) > lastUsed(*latest) {
+			latest = r
+		}
+	}
+	if latest == nil {
+		return "", nil
+	}
+	brs, err := st.ListBranches(ctx, latest.ID)
+	if err != nil {
+		return "", err
+	}
+	for _, b := range brs {
+		if b.ParentBranchID == "" {
+			return b.ID, nil
+		}
+	}
+	return "", nil
+}
+
+func lastUsed(r store.Run) int64 {
+	if r.UpdatedAt > r.CreatedAt {
+		return r.UpdatedAt
+	}
+	return r.CreatedAt
+}
+
 func (c *chatSession) currentBranch(ctx context.Context) (store.Branch, error) {
 	if c.branchID == "" {
 		return store.Branch{}, fmt.Errorf("no conversation yet")

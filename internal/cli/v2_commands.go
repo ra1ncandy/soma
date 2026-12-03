@@ -303,7 +303,7 @@ func newMemoryCmd() *cobra.Command {
 	editCmd.Flags().StringVar(&editDir, "dir", ".", "Workspace directory")
 	editCmd.Flags().StringVar(&editContent, "content", "", "New memory content (opens $EDITOR when omitted)")
 
-	memCmd.AddCommand(listCmd, addCmd, supCmd, mergeCmd, auditCmd, graphCmd, editCmd)
+	memCmd.AddCommand(listCmd, addCmd, supCmd, mergeCmd, auditCmd, graphCmd, editCmd, newMemoryReportCmd(), newMemoryWhyCmd())
 	return memCmd
 }
 

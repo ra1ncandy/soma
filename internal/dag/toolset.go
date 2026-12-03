@@ -59,6 +59,35 @@ func WorkOrderTools(o WorkOrderOptions) []string {
 	return set
 }
 
+// offeredTools is the tool set a run is offered: ToolSet, minus tools that cannot work in it.
+//
+// broker_call needs a broker router on the tool runner, and no surface configures one yet, so a
+// run without one is not offered a tool whose every call would fail. Each definition is sent
+// with every model call.
+func (e *Executor) offeredTools() []string {
+	lr, ok := e.Tools.(*LocalToolRunner)
+	if !ok || lr == nil || lr.Broker != nil {
+		return e.ToolSet
+	}
+	if e.ToolSet == nil {
+		all := openAITools()
+		out := make([]string, 0, len(all))
+		for _, t := range all {
+			if n := wireToolName(t); n != "broker_call" {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	out := make([]string, 0, len(e.ToolSet))
+	for _, n := range e.ToolSet {
+		if n != "broker_call" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // HasSkills reports whether a run in this workspace would be shown a skill index.
 func HasSkills(workspacePath, somaDir string) bool {
 	return len(skillIndexFor(workspacePath, somaDir)) > 0

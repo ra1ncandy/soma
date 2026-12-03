@@ -994,7 +994,7 @@ func (e *Executor) ExecuteBranch(ctx context.Context, branchID string, maxTurns 
 			ModelID:   acc.ModelID,
 			TurnIndex: nextTurn,
 			Frame:     frame,
-			Tools:     e.ToolSet,
+			Tools:     e.offeredTools(),
 		})
 		var truncated *OutputTruncatedError
 		if errors.As(genErr, &truncated) && consecutiveTruncations < 2 {
@@ -2409,7 +2409,7 @@ func (e *Executor) buildEpochInput(run store.Run, activeMem []compiler.MemoryEnt
 		ProjectInstructions: LoadProjectInstructions(run.WorkspacePath),
 		WorkspaceMode:       run.WorkspaceKind,
 		TaskGoal:            run.GoalSpec,
-		Syscalls:            syscallsFor(e.ToolSet),
+		Syscalls:            syscallsFor(e.offeredTools()),
 		SkillIndex:          skillIndexFor(run.WorkspacePath, somaDir),
 		ActiveMemory:        activeMem,
 		Graveyard:           grave,

@@ -373,6 +373,18 @@ func (s *KernelServer) defaultRunStarter(ctx context.Context, req StartRunReques
 		wsDir = filepath.Dir(s.cfg.SomaDir)
 	}
 	exec := dag.NewExecutor(s.store, s.cfg.Provider, nil, prof)
+	maxTurns := req.MaxTurns
+	if maxTurns <= 0 {
+		maxTurns = 12
+	}
+	if id := strings.TrimSpace(req.ContinueBranchID); id != "" && req.Sync {
+		if br, err := s.store.GetBranch(ctx, id); err == nil && CanContinue(br.Status) {
+			if err := exec.AppendFollowUpUserTurn(ctx, br.ID, req.Goal); err != nil {
+				return StartRunResponse{}, err
+			}
+			return syncRunResponse(ctx, exec, br.RunID, br.ID, maxTurns, true), nil
+		}
+	}
 	runID, branchID, err := exec.StartRun(ctx, dag.RunRequest{
 		Title:         title,
 		WorkspacePath: wsDir,
@@ -382,30 +394,8 @@ func (s *KernelServer) defaultRunStarter(ctx context.Context, req StartRunReques
 	if err != nil {
 		return StartRunResponse{}, err
 	}
-	maxTurns := req.MaxTurns
-	if maxTurns <= 0 {
-		maxTurns = 12
-	}
 	if req.Sync {
-		res, err := exec.ExecuteBranch(ctx, branchID, maxTurns)
-		if err != nil {
-			status := string(dag.StatusFailed)
-			if res != nil && res.Status != "" {
-				status = string(res.Status)
-			}
-			return StartRunResponse{
-				RunID:    runID,
-				BranchID: branchID,
-				Status:   status,
-				Summary:  err.Error(),
-			}, nil
-		}
-		return StartRunResponse{
-			RunID:    runID,
-			BranchID: branchID,
-			Status:   string(res.Status),
-			Summary:  res.FinalSummary,
-		}, nil
+		return syncRunResponse(ctx, exec, runID, branchID, maxTurns, false), nil
 	}
 
 	s.wg.Add(1)
@@ -419,6 +409,24 @@ func (s *KernelServer) defaultRunStarter(ctx context.Context, req StartRunReques
 		Status:   "queued",
 		Summary:  "started asynchronously",
 	}, nil
+}
+
+// syncRunResponse runs branchID to its next stop and reports it. A run that fails still names
+// its run and branch, so the chat's conversation stays attached to it.
+func syncRunResponse(ctx context.Context, exec *dag.Executor, runID, branchID string, maxTurns int, continued bool) StartRunResponse {
+	out := StartRunResponse{RunID: runID, BranchID: branchID, Continued: continued}
+	res, err := exec.ExecuteBranch(ctx, branchID, maxTurns)
+	if err != nil {
+		out.Status = string(dag.StatusFailed)
+		if res != nil && res.Status != "" {
+			out.Status = string(res.Status)
+		}
+		out.Summary = err.Error()
+		return out
+	}
+	out.Status = string(res.Status)
+	out.Summary = res.FinalSummary
+	return out
 }
 
 func (s *KernelServer) handleReconcile(w http.ResponseWriter, r *http.Request, branchID string) {

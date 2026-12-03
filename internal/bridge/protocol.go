@@ -50,6 +50,22 @@ type StartRunRequest struct {
 	Source   string `json:"source,omitempty"`
 	MaxTurns int    `json:"max_turns,omitempty"`
 	Sync     bool   `json:"sync,omitempty"`
+	// ContinueBranchID asks for Goal to be sent as a follow-up message on an existing
+	// conversation instead of starting a new run. It applies to synchronous requests only. When
+	// the branch is gone or cannot take a message (CanContinue), a new run is started instead.
+	ContinueBranchID string `json:"continue_branch_id,omitempty"`
+}
+
+// CanContinue reports whether a branch in this status can take a follow-up message from a chat.
+// A branch that is still working, or that is waiting on the operator (an approval or a crash
+// reconciliation), cannot: the message would be appended under a loop or a decision it knows
+// nothing about.
+func CanContinue(branchStatus string) bool {
+	switch branchStatus {
+	case "completed", "awaiting_input", "budget_exhausted", "failed", "stalled", "stopped":
+		return true
+	}
+	return false
 }
 
 // StartRunResponse reports the created run and branch handles.
@@ -58,6 +74,9 @@ type StartRunResponse struct {
 	BranchID string `json:"branch_id"`
 	Status   string `json:"status"`
 	Summary  string `json:"summary,omitempty"`
+	// Continued is true when the message was added to the conversation named by
+	// ContinueBranchID rather than starting a new run.
+	Continued bool `json:"continued,omitempty"`
 }
 
 // ReconcileRequest resolves an ambiguous in-flight action over IPC.
@@ -206,8 +225,11 @@ func dispatchBridgeCommand(ctx context.Context, client *KernelClient, source, ac
 			return "", err
 		}
 		return fmt.Sprintf("started run %s (branch %s, status=%s)", resp.RunID, resp.BranchID, resp.Status), nil
+	case "new", "reset":
+		// Adapters that keep conversations handle this before dispatching here.
+		return "This bridge does not keep conversations: every message already starts a new run.", nil
 	default:
-		return fmt.Sprintf("soma bridge commands: %sstatus | %sinbox | %sapprove <id> | %sdismiss <id> | %srun <goal>",
-			prefix, prefix, prefix, prefix, prefix), nil
+		return fmt.Sprintf("soma bridge commands: %sstatus | %sinbox | %sapprove <id> | %sdismiss <id> | %srun <goal> | %snew",
+			prefix, prefix, prefix, prefix, prefix, prefix), nil
 	}
 }

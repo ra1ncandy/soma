@@ -16,6 +16,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/ra1ncandy/soma/internal/crashlog"
+
 	"github.com/ra1ncandy/soma/internal/sandbox"
 	"github.com/ra1ncandy/soma/internal/store"
 )
@@ -151,6 +153,7 @@ func runDoctor(ctx context.Context, absDir string, deep bool) doctorReport {
 	add(doctorStuckBranches(ctx, insp))
 	add(doctorWorkspaces(ctx, somaDir, insp))
 	add(doctorBackups(somaDir))
+	add(doctorCrashReports(crashlog.DefaultDir(), time.Now()))
 
 	rep.OK = true
 	for _, c := range rep.Checks {
@@ -441,6 +444,27 @@ func dirSize(root string) int64 {
 	return n
 }
 
+// doctorCrashReports lists the crash reports soma left in dir during the last 7 days. They are
+// written by internal/crashlog when a command dies from a panic, and never leave this machine.
+func doctorCrashReports(dir string, now time.Time) doctorCheck {
+	c := doctorCheck{Name: "crash reports", Status: statusOK}
+	if dir == "" {
+		c.Message = "the home directory is unknown, so no crash reports are kept"
+		return c
+	}
+	reps := crashlog.List(dir, now.Add(-7*24*time.Hour))
+	if len(reps) == 0 {
+		c.Message = "none in the last 7 days (" + dir + ")"
+		return c
+	}
+	c.Status = statusWarn
+	c.Message = fmt.Sprintf("soma crashed %d time(s) in the last 7 days; the reports are in %s. Read one and attach it when you file an issue (nothing is uploaded).", len(reps), dir)
+	for _, r := range reps {
+		c.Details = append(c.Details, r.ModTime.UTC().Format("2006-01-02 15:04Z")+"  "+r.Path)
+	}
+	return c
+}
+
 func doctorBackups(somaDir string) doctorCheck {
 	c := doctorCheck{Name: "backups"}
 	list, err := store.ListBackups(somaDir)
@@ -553,7 +577,7 @@ func newBackupCreateCmd() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			res, err := store.CreateBackup(cmd.Context(), somaDir, store.BackupOptions{
-				WithBlobs: withBlobs, Keep: keep, SomaVersion: Version, Reason: "manual",
+				WithBlobs: withBlobs, Keep: keep, SomaVersion: CurrentVersion(), Reason: "manual",
 			})
 			if res != nil {
 				fmt.Fprintf(out, "Backup %s\n  location: %s\n  size:     %s (database + config%s)\n",
@@ -751,7 +775,7 @@ func startAutoBackup(somaDir string, w io.Writer) {
 				fmt.Fprintf(w, "soma: automatic backup skipped (%v)\n", r)
 			}
 		}()
-		name, err := store.MaybeAutoBackup(context.Background(), somaDir, Version)
+		name, err := store.MaybeAutoBackup(context.Background(), somaDir, CurrentVersion())
 		switch {
 		case err != nil:
 			fmt.Fprintf(w, "soma: automatic backup problem: %v\n", err)

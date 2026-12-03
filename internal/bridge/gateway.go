@@ -54,10 +54,34 @@ type Gateway struct {
 	pairing      *PairingStore
 	sessionsPath string
 
+	// conversationIdle is how long a chat may stay quiet before its next message starts a new
+	// conversation. Zero means every message starts a new run.
+	conversationIdle time.Duration
+
 	mu              sync.RWMutex
 	adapters        map[string]ChannelAdapter
 	staticAllowlist map[string]map[string]bool
 	sessions        map[string]SessionRecord
+	sessionLocks    map[string]*sync.Mutex
+}
+
+// DefaultConversationIdle is how long a chat keeps its conversation without a new message.
+const DefaultConversationIdle = 12 * time.Hour
+
+// conversationIdleFromEnv reads SOMA_BRIDGE_CONVERSATION_IDLE: a Go duration such as "2h", or
+// "0" / "off" to start a new run for every message.
+func conversationIdleFromEnv() time.Duration {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv("SOMA_BRIDGE_CONVERSATION_IDLE")))
+	switch v {
+	case "":
+		return DefaultConversationIdle
+	case "0", "off", "false", "no":
+		return 0
+	}
+	if d, err := time.ParseDuration(v); err == nil && d >= 0 {
+		return d
+	}
+	return DefaultConversationIdle
 }
 
 // NewGateway creates a unified multi-channel Gateway backed by client and somaDir.
@@ -72,6 +96,9 @@ func NewGateway(client *KernelClient, somaDir string) *Gateway {
 		adapters:        map[string]ChannelAdapter{},
 		staticAllowlist: map[string]map[string]bool{},
 		sessions:        map[string]SessionRecord{},
+		sessionLocks:    map[string]*sync.Mutex{},
+
+		conversationIdle: conversationIdleFromEnv(),
 	}
 	gw.loadSessions()
 	return gw
@@ -156,12 +183,16 @@ func (g *Gateway) HandleInbound(ctx context.Context, msg InboundMessage) (string
 	}
 
 	if parsed, ok := ParseCommand(text); ok {
-		if parsed.Name == "session" {
+		switch parsed.Name {
+		case "session":
 			rec, has := g.GetSession(sessKey)
 			if !has || rec.ActiveRunID == "" {
 				return "session: no active run linked yet", nil
 			}
 			return fmt.Sprintf("session %s: run=%s branch=%s last_channel=%s", rec.SessionKey, rec.ActiveRunID, rec.BranchID, rec.LastChannel), nil
+		case "new", "reset":
+			g.ResetSession(sessKey)
+			return "Started a new conversation.", nil
 		}
 		if g.client == nil {
 			return "", errors.New("gateway: kernel client is not configured")
@@ -179,23 +210,64 @@ func (g *Gateway) HandleInbound(ctx context.Context, msg InboundMessage) (string
 		return reply, nil
 	}
 
-	// Free-form DM / channel message starts a synchronous run when kernel client is attached.
-	if g.client == nil {
-		return "", errors.New("gateway: kernel client is not configured")
-	}
-	resp, err := g.client.StartRun(ctx, StartRunRequest{
-		Goal:   text,
-		Source: ch + ":" + msg.Target,
-		Sync:   true,
-	})
+	// A free-form message continues the chat's conversation, or starts one.
+	resp, err := g.Converse(ctx, sessKey, ch, msg.Target, text)
 	if err != nil {
 		return "", err
 	}
-	g.upsertSession(sessKey, ch, msg.Target, resp.RunID, resp.BranchID)
 	if strings.TrimSpace(resp.Summary) != "" {
 		return resp.Summary, nil
 	}
 	return fmt.Sprintf("run %s (%s)", resp.RunID, resp.Status), nil
+}
+
+// Converse sends text as the next message of the conversation stored under sessionKey and
+// waits for the reply. The conversation is continued when the chat has one that was last used
+// within the idle window; otherwise, or when the kernel cannot continue it, a new run starts and
+// becomes the chat's conversation. Messages of one chat are handled one at a time, in order.
+func (g *Gateway) Converse(ctx context.Context, sessionKey, channel, target, text string) (StartRunResponse, error) {
+	if g.client == nil {
+		return StartRunResponse{}, errors.New("gateway: kernel client is not configured")
+	}
+	unlock := g.lockSession(sessionKey)
+	defer unlock()
+
+	req := StartRunRequest{Goal: text, Source: channel + ":" + target, Sync: true}
+	if rec, ok := g.GetSession(sessionKey); ok && rec.BranchID != "" &&
+		g.conversationIdle > 0 && time.Since(rec.UpdatedAt) < g.conversationIdle {
+		req.ContinueBranchID = rec.BranchID
+	}
+	resp, err := g.client.StartRun(ctx, req)
+	if err != nil {
+		return resp, err
+	}
+	g.upsertSession(sessionKey, channel, target, resp.RunID, resp.BranchID)
+	return resp, nil
+}
+
+// ResetSession forgets the conversation stored under sessionKey, so the chat's next message
+// starts a new run. The earlier run itself is kept.
+func (g *Gateway) ResetSession(sessionKey string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, ok := g.sessions[sessionKey]; !ok {
+		return
+	}
+	delete(g.sessions, sessionKey)
+	_ = g.saveSessionsLocked()
+}
+
+// lockSession serialises the messages of one chat and returns the function that releases it.
+func (g *Gateway) lockSession(sessionKey string) func() {
+	g.mu.Lock()
+	l := g.sessionLocks[sessionKey]
+	if l == nil {
+		l = &sync.Mutex{}
+		g.sessionLocks[sessionKey] = l
+	}
+	g.mu.Unlock()
+	l.Lock()
+	return l.Unlock
 }
 
 // Deliver sends msg through the registered ChannelAdapter for msg.Channel.

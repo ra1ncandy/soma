@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -274,6 +275,7 @@ func (rs *RuntimeSupervisor) configureBridges(
 			AlertChatID:    br.Telegram.AlertChatID,
 		})
 		adp.Pairing = ps
+		adp.Gateway = gw
 		gw.RegisterAdapter(adp)
 		if client != nil {
 			pollers["telegram"] = adp.Run
@@ -453,6 +455,28 @@ func (rs *RuntimeSupervisor) runFromBridge(ctx context.Context, req bridge.Start
 		}, nil
 	}
 
+	// A message that continues a chat's conversation goes onto that branch as a follow-up turn,
+	// the same way a follow-up typed in the dashboard does.
+	if id := strings.TrimSpace(req.ContinueBranchID); id != "" {
+		if br, err := rs.server.store.GetBranch(ctx, id); err == nil && bridge.CanContinue(br.Status) {
+			exec, _, err := rs.server.executorForRequest(ctx, req.Profile, br.ActiveAccountID)
+			if err != nil {
+				return bridge.StartRunResponse{}, err
+			}
+			defer closeExecutor(exec)
+			if !rs.server.stopActiveLoop(br.ID, 30*time.Second) {
+				return bridge.StartRunResponse{}, errors.New("the previous message is still being worked on; try again in a moment")
+			}
+			if err := exec.AppendFollowUpUserTurn(ctx, br.ID, req.Goal); err != nil {
+				return bridge.StartRunResponse{}, err
+			}
+			_ = rs.server.store.UpdateBranchStatus(ctx, br.ID, string(dag.StatusRunning), br.ActiveAccountID, 0)
+			resp, err := rs.runBridgeBranch(ctx, exec, br.RunID, br.ID, maxTurns)
+			resp.Continued = true
+			return resp, err
+		}
+	}
+
 	exec, accIDs, err := rs.server.executorForRequest(ctx, req.Profile, "")
 	if err != nil {
 		return bridge.StartRunResponse{}, err
@@ -466,6 +490,11 @@ func (rs *RuntimeSupervisor) runFromBridge(ctx context.Context, req bridge.Start
 	if err != nil {
 		return bridge.StartRunResponse{}, err
 	}
+	return rs.runBridgeBranch(ctx, exec, runID, branchID, maxTurns)
+}
+
+// runBridgeBranch runs branchID to its next stop for a chat that is waiting on the reply.
+func (rs *RuntimeSupervisor) runBridgeBranch(ctx context.Context, exec *dag.Executor, runID, branchID string, maxTurns int) (bridge.StartRunResponse, error) {
 	rs.server.notify()
 	runCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()

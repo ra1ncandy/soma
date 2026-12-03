@@ -704,8 +704,6 @@ func firstLine(s string) string {
 }
 
 func (r *Runner) attemptOnce(ctx context.Context, lane *Proxy, c Contestant, task Task, rep int) (Result, error) {
-	cfg := r.Config
-	cfg.ProxyBaseURL = lane.BaseURL()
 	dir, err := os.MkdirTemp("", "arena-"+task.ID+"-")
 	if err != nil {
 		return Result{}, err
@@ -714,6 +712,14 @@ func (r *Runner) attemptOnce(ctx context.Context, lane *Proxy, c Contestant, tas
 	if err := task.Seed(dir); err != nil {
 		return Result{}, fmt.Errorf("seed %s: %w", task.ID, err)
 	}
+	return r.attemptIn(ctx, lane, c, task, rep, dir, filepath.Join(task.ID, fmt.Sprintf("%s-%d", c.Name(), rep)))
+}
+
+// attemptIn runs one metered, timed and graded attempt in dir, which the caller has seeded.
+// keepAs is where the attempt is preserved under KeepDir.
+func (r *Runner) attemptIn(ctx context.Context, lane *Proxy, c Contestant, task Task, rep int, dir, keepAs string) (Result, error) {
+	cfg := r.Config
+	cfg.ProxyBaseURL = lane.BaseURL()
 	run := func(ctx context.Context, dir string) (string, error) { return c.Run(ctx, cfg, task, dir) }
 	if p, ok := c.(preparer); ok {
 		lane.BeginWarmup()
@@ -747,7 +753,7 @@ func (r *Runner) attemptOnce(ctx context.Context, lane *Proxy, c Contestant, tas
 	}
 	res.Passed, res.GraderOut = grade(ctx, task, dir)
 	if r.KeepDir != "" {
-		keepAttempt(filepath.Join(r.KeepDir, task.ID, fmt.Sprintf("%s-%d", c.Name(), rep)), dir, agentOut, res.GraderOut, calls)
+		keepAttempt(filepath.Join(r.KeepDir, keepAs), dir, agentOut, res.GraderOut, calls)
 	}
 	return res, nil
 }

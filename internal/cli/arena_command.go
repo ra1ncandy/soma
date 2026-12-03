@@ -298,6 +298,7 @@ func newArenaCmd() *cobra.Command {
 	validate.Flags().StringArrayVar(&validatePacks, "packs", nil, "Task pack directory (repeatable)")
 	validate.Flags().StringVar(&validateIDs, "tasks", "", "Comma-separated task ids (default: every task in the packs)")
 	root.AddCommand(validate)
+	root.AddCommand(newArenaLongitudinalCmd())
 
 	var regradePacks []string
 	var regradeOut, regradeOSWorld string

@@ -25,13 +25,19 @@ jobs:
       - name: Cross-compile static CGO_ENABLED=0 release archives
         run: |
           mkdir -p dist
+          PKG=github.com/ra1ncandy/soma
+          VERSION="${GITHUB_REF_NAME}"
+          COMMIT="${GITHUB_SHA}"
+          DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          SOMA_LDFLAGS="-s -w -X ${PKG}/internal/cli.buildVersion=${VERSION} -X ${PKG}/internal/cli.buildCommit=${COMMIT} -X ${PKG}/internal/cli.buildDate=${DATE}"
+          BRIDGE_LDFLAGS="-s -w -X main.version=${VERSION}"
           for target in "linux/amd64" "linux/arm64" "darwin/amd64" "darwin/arm64"; do
             GOOS="${target%/*}"
             GOARCH="${target#*/}"
             STAGE="dist/soma-${GITHUB_REF_NAME}-${GOOS}-${GOARCH}"
             mkdir -p "${STAGE}"
-            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -trimpath -ldflags="-s -w" -o "${STAGE}/soma" ./cmd/soma
-            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -trimpath -ldflags="-s -w" -o "${STAGE}/soma-bridge-discord" ./cmd/soma-bridge-discord
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -trimpath -ldflags="${SOMA_LDFLAGS}" -o "${STAGE}/soma" ./cmd/soma
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -trimpath -ldflags="${BRIDGE_LDFLAGS}" -o "${STAGE}/soma-bridge-discord" ./cmd/soma-bridge-discord
             cp README.md LICENSE "${STAGE}/"
             tar -C dist -czf "${STAGE}.tar.gz" "$(basename "${STAGE}")"
             rm -rf "${STAGE}"

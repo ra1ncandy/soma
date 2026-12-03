@@ -483,27 +483,93 @@ func (s *Server) loadHarnessConfig() HarnessConfig {
 }
 
 func (s *Server) saveHarnessConfig(cfg HarnessConfig) error {
-	if err := os.MkdirAll(s.store.SomaDir(), 0o755); err != nil {
+	return saveHarnessConfigTo(s.store.SomaDir(), cfg)
+}
+
+func saveHarnessConfigTo(somaDir string, cfg HarnessConfig) error {
+	if err := os.MkdirAll(somaDir, 0o755); err != nil {
 		return err
 	}
 	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
 	}
+	path := filepath.Join(somaDir, "harness.json")
 	// Write-then-rename so a concurrent reader never sees a truncated file (which would parse as
 	// defaults and be saved back, wiping every credential).
-	tmp := s.harnessPath() + ".tmp"
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, s.harnessPath()); err != nil {
+	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}
-	return s.syncMCPYAML(cfg.MCPServers)
+	return syncMCPYAMLTo(somaDir, cfg.MCPServers)
+}
+
+// LoginAccount describes a provider account saved by `soma login`.
+type LoginAccount struct {
+	ID       string
+	Provider string // provider preset id, or "custom"
+	APIBase  string
+	APIKey   string
+	ModelID  string
+}
+
+// SaveLoginAccount stores an account exactly as the dashboard's "save account" does (store row plus
+// .soma/harness.json AccountConfigs entry with the key in api_key, file mode 0600) and makes it the
+// default account so CLI commands resolve it with no environment variables.
+func SaveLoginAccount(ctx context.Context, st *store.Store, a LoginAccount) error {
+	a.ID = strings.TrimSpace(a.ID)
+	if a.ID == "" {
+		return errors.New("account id is required")
+	}
+	billing := "subscription"
+	if preset, ok := dag.GetProviderPreset(a.Provider); ok {
+		switch preset.ID {
+		case "ollama", "lmstudio", "vllm":
+			billing = "local"
+		default:
+			billing = "metered"
+		}
+	}
+	somaDir := st.SomaDir()
+	cfg := loadHarnessConfigFromPath(filepath.Join(somaDir, "harness.json"))
+	if cfg.AccountConfigs == nil {
+		cfg.AccountConfigs = map[string]AccountEndpointCfg{}
+	}
+	base, _, defModel, ok := dag.ResolveProviderEndpoint(a.Provider, a.APIBase, a.APIKey, a.ModelID)
+	if !ok {
+		base = strings.TrimSpace(a.APIBase)
+	}
+	modelID := strings.TrimSpace(a.ModelID)
+	if modelID == "" {
+		modelID = defModel
+	}
+	if err := st.UpsertAccount(ctx, store.Account{
+		ID:            a.ID,
+		Provider:      strings.TrimSpace(a.Provider),
+		ModelID:       modelID,
+		BillingMode:   billing,
+		MaxConcurrent: 2,
+	}); err != nil {
+		return err
+	}
+	cfg.AccountConfigs[a.ID] = AccountEndpointCfg{APIBase: base, APIKey: strings.TrimSpace(a.APIKey), Role: "default"}
+	cfg.DefaultAccountID = a.ID
+	cfg.Provider.ProviderType = a.Provider
+	cfg.Provider.APIBase = base
+	cfg.Provider.APIKey = strings.TrimSpace(a.APIKey)
+	cfg.Provider.ModelID = modelID
+	return saveHarnessConfigTo(somaDir, cfg)
 }
 
 func (s *Server) syncMCPYAML(servers []MCPServerCfg) error {
+	return syncMCPYAMLTo(s.store.SomaDir(), servers)
+}
+
+func syncMCPYAMLTo(somaDir string, servers []MCPServerCfg) error {
 	mcpCfg := mcp.ConfigFile{MCPServers: make(map[string]mcp.ServerEndpoint, len(servers))}
 	for _, m := range servers {
 		en := m.Enabled
@@ -524,7 +590,7 @@ func (s *Server) syncMCPYAML(servers []MCPServerCfg) error {
 			IsolatedDesktop: m.IsolatedDesktop,
 		}
 	}
-	return mcp.WriteConfigFile(filepath.Join(s.store.SomaDir(), "mcp.yaml"), mcpCfg)
+	return mcp.WriteConfigFile(filepath.Join(somaDir, "mcp.yaml"), mcpCfg)
 }
 
 func builtinMCPPresetCatalog(containerName string) []MCPPresetDTO {

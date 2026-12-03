@@ -68,7 +68,7 @@ type ExecResult struct {
 	Duration time.Duration
 }
 
-// Backend abstracts an OS-level isolation backend (bwrap, Landlock, Seatbelt).
+// Backend abstracts an OS-level isolation backend (bwrap on Linux, Seatbelt on macOS).
 type Backend interface {
 	Name() string
 	Available() bool
@@ -110,7 +110,6 @@ func NewManager() *Manager {
 		FailIfUnavailable: true,
 		Backends: []Backend{
 			newBwrapBackend(),
-			newLandlockBackend(),
 			newSeatbeltBackend(),
 		},
 	}

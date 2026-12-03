@@ -41,7 +41,7 @@ func newWebCmd() *cobra.Command {
 			srv, err := webui.NewServer(st, webui.ServerConfig{
 				WorkspaceDir: absDir,
 				Addr:         addr,
-				Version:      Version,
+				Version:      CurrentVersion(),
 				Provider:     prov,
 				ModelID:      modelID,
 				UseMock:      useMock,
